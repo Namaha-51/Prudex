@@ -9,23 +9,23 @@ const GraphCanvas = dynamic(() => import('@/components/GraphCanvas'), { ssr: fal
 
 /* ─── Floating node card data for hero ─────────────────────────── */
 const HERO_CARDS = [
-  { id: 'ideas',    label: 'Ideas',    desc: ['Concepts', 'Opportunities', 'Hypotheses'], color: '#B85C3A', top: '14%',  left: '3%',   float: 'float-card-1' },
-  { id: 'data',     label: 'Data',     desc: ['Facts', 'Metrics', 'Observations'],       color: '#4A5580', top: '44%',  left: '3%',   float: 'float-card-2' },
-  { id: 'people',   label: 'People',   desc: ['Founders', 'Experts', 'Communities'],     color: '#B85C3A', top: '72%',  left: '3%',   float: 'float-card-3' },
-  { id: 'topics',   label: 'Topics',   desc: ['Domains', 'Subjects', 'Categories'],      color: '#3D5A4C', top: '12%',  right: '3%',  float: 'float-card-4' },
-  { id: 'content',  label: 'Content',  desc: ['Articles', 'Notes', 'Videos', 'Resources'], color: '#C4973B', top: '42%', right: '3%', float: 'float-card-5' },
-  { id: 'insights', label: 'Insights', desc: ['Patterns', 'Trends', 'Key Takeaways'],   color: '#4A5580', top: '70%',  right: '3%',  float: 'float-card-6' },
+  { id: 'signals', label: 'Signals', desc: ['Demand', 'Behaviour', 'Momentum'], color: '#A55B3D', top: '14%', left: '3%', float: 'float-card-1' },
+  { id: 'evidence', label: 'Evidence', desc: ['Facts', 'Metrics', 'Context'], color: '#596D7D', top: '44%', left: '3%', float: 'float-card-2' },
+  { id: 'audience', label: 'Audience', desc: ['People', 'Needs', 'Communities'], color: '#A55B3D', top: '72%', left: '3%', float: 'float-card-3' },
+  { id: 'strategy', label: 'Strategy', desc: ['Positioning', 'Focus', 'Direction'], color: '#405E4B', top: '12%', right: '3%', float: 'float-card-4' },
+  { id: 'tradeoffs', label: 'Trade-offs', desc: ['Costs', 'Risks', 'Alternatives'], color: '#BC852D', top: '42%', right: '3%', float: 'float-card-5' },
+  { id: 'clarity', label: 'Clarity', desc: ['Patterns', 'Choices', 'Next steps'], color: '#596D7D', top: '70%', right: '3%', float: 'float-card-6' },
 ];
 
 /* ─── Logo mark SVG ─────────────────────────────────────────────── */
 function LogoMark({ size = 28 }: { size?: number }) {
   return (
     <svg width={size} height={size * 0.85} viewBox="0 0 40 34" fill="none" xmlns="http://www.w3.org/2000/svg">
-      <circle cx="20" cy="7" r="6" fill="#3D5A4C" />
-      <circle cx="8" cy="26" r="5" fill="#4A5580" stroke="#F5F2EE" strokeWidth="1.5" />
-      <circle cx="32" cy="26" r="5" fill="#C4973B" stroke="#F5F2EE" strokeWidth="1.5" />
-      <line x1="20" y1="13" x2="8" y2="21" stroke="#3D5A4C" strokeWidth="1.8" strokeLinecap="round" />
-      <line x1="20" y1="13" x2="32" y2="21" stroke="#3D5A4C" strokeWidth="1.8" strokeLinecap="round" />
+      <circle cx="20" cy="7" r="6" fill="#405E4B" />
+      <circle cx="8" cy="26" r="5" fill="#596D7D" stroke="#FCFAF5" strokeWidth="1.5" />
+      <circle cx="32" cy="26" r="5" fill="#BC852D" stroke="#FCFAF5" strokeWidth="1.5" />
+      <line x1="20" y1="13" x2="8" y2="21" stroke="#405E4B" strokeWidth="1.8" strokeLinecap="round" />
+      <line x1="20" y1="13" x2="32" y2="21" stroke="#405E4B" strokeWidth="1.8" strokeLinecap="round" />
     </svg>
   );
 }
@@ -35,9 +35,10 @@ function OrganicBg() {
   return (
     <svg className="absolute inset-0 w-full h-full" preserveAspectRatio="none" viewBox="0 0 1200 700" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
       {/* Flowing dashed curves */}
-      <path d="M 80 200 C 200 100 400 350 600 250 C 800 150 1000 400 1150 300" stroke="#C4B89A" strokeWidth="1" strokeDasharray="5 8" fill="none" opacity="0.5" />
-      <path d="M 50 450 C 180 350 350 500 580 420 C 750 360 900 500 1100 450" stroke="#B85C3A" strokeWidth="0.8" strokeDasharray="4 10" fill="none" opacity="0.3" />
-      <path d="M 100 600 C 300 520 500 640 700 580 C 850 530 1000 620 1150 560" stroke="#3D5A4C" strokeWidth="0.8" strokeDasharray="3 9" fill="none" opacity="0.3" />
+      <path d="M -30 150 C 160 170 225 -70 425 90 C 575 210 720 90 860 40" stroke="#93887B" strokeWidth="0.85" strokeDasharray="3 8" fill="none" opacity="0.55" />
+      <path d="M 770 -40 C 900 280 1110 70 1240 220" stroke="#405E4B" strokeWidth="0.8" strokeDasharray="3 8" fill="none" opacity="0.38" />
+      <path d="M -20 590 C 185 700 280 390 535 610 C 760 805 1060 395 1220 625" stroke="#A55B3D" strokeWidth="0.8" strokeDasharray="3 9" fill="none" opacity="0.34" />
+      <path d="M 980 700 C 970 520 1170 470 1240 335" stroke="#BC852D" strokeWidth="0.8" strokeDasharray="3 9" fill="none" opacity="0.38" />
       {/* Scattered dots */}
       <circle cx="240" cy="160" r="2.5" fill="#C4973B" opacity="0.5" />
       <circle cx="420" cy="80"  r="2"   fill="#B85C3A" opacity="0.4" />
@@ -334,7 +335,7 @@ export default function Home() {
     <main style={{ minHeight: '100vh', background: '#F5F2EE', display: 'flex', flexDirection: 'column', fontFamily: 'Inter, sans-serif' }}>
 
       {/* ── Navigation ─────────────────────────────────────────── */}
-      <nav style={{
+      <nav className="site-nav" style={{
         display: 'flex', alignItems: 'center', justifyContent: 'space-between',
         padding: '0 48px', height: 64,
         background: 'rgba(245, 242, 238, 0.85)',
@@ -345,12 +346,12 @@ export default function Home() {
         {/* Logo */}
         <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
           <LogoMark size={28} />
-          <span style={{ fontFamily: 'Playfair Display, serif', fontWeight: 600, fontSize: 20, color: '#2C2C2C', letterSpacing: '-0.01em' }}>PulseGraph</span>
+          <span style={{ fontFamily: 'Playfair Display, serif', fontWeight: 600, fontSize: 22, color: '#292724', letterSpacing: '-0.025em' }}>Prudex</span>
         </div>
 
         {/* Nav links */}
         <div style={{ display: 'flex', alignItems: 'center', gap: 32 }}>
-          {['Product', 'Use Cases', 'Pricing', 'Docs'].map((item) => (
+          {['Method', 'Use Cases', 'Journal', 'Docs'].map((item) => (
             <a key={item} href="#" style={{ fontFamily: 'Inter', fontSize: 14, fontWeight: 500, color: '#4A4A4A', textDecoration: 'none', transition: 'color 0.15s' }}
               onMouseOver={(e) => (e.currentTarget.style.color = '#2C2C2C')}
               onMouseOut={(e) => (e.currentTarget.style.color = '#4A4A4A')}
@@ -387,7 +388,7 @@ export default function Home() {
             onMouseOver={(e) => ((e.currentTarget as HTMLElement).style.background = '#3D5A4C')}
             onMouseOut={(e) => ((e.currentTarget as HTMLElement).style.background = '#2C2C2C')}
           >
-            Get Started <ArrowRight size={14} />
+            Start mapping <ArrowRight size={14} />
           </button>
         </div>
       </nav>
@@ -399,10 +400,10 @@ export default function Home() {
           <OrganicBg />
 
           {/* 3-column layout */}
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', height: '100%', minHeight: 'calc(100vh - 64px)', padding: '48px 32px', position: 'relative', zIndex: 5 }}>
+          <div className="hero-layout" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', height: '100%', minHeight: 'calc(100vh - 64px)', padding: '48px 32px', position: 'relative', zIndex: 5 }}>
 
             {/* Left column — node cards */}
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 0, width: 172, flexShrink: 0 }}>
+            <div className="hero-orbit hero-orbit-left" style={{ display: 'flex', flexDirection: 'column', gap: 0, width: 172, flexShrink: 0 }}>
               {HERO_CARDS.filter((_, i) => i < 3).map((card, i) => (
                 <div key={card.id}>
                   <HeroNodeCard card={card} delay={i} />
@@ -429,10 +430,15 @@ export default function Home() {
             </div>
 
             {/* Center hero content */}
-            <div style={{ flex: 1, textAlign: 'center', maxWidth: 520, padding: '0 32px' }}>
+            <div className="hero-center" style={{ flex: 1, textAlign: 'center', maxWidth: 520, padding: '0 32px' }}>
+            <div className="anim-fade-up" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 7, marginBottom: 24 }}>
+              <LogoMark size={70} />
+              <div style={{ fontFamily: 'Playfair Display, serif', fontSize: 36, fontWeight: 600, color: '#292724', letterSpacing: '-0.04em', lineHeight: 1 }}>Prudex</div>
+              <div style={{ fontFamily: 'DM Mono, monospace', fontSize: 9, letterSpacing: '0.32em', color: '#766F66', textTransform: 'uppercase' }}>3D Knowledge Graphs</div>
+            </div>
             {/* Eyebrow */}
             <p className="anim-fade-up" style={{ fontFamily: 'DM Mono, monospace', fontSize: 11, letterSpacing: '0.18em', color: '#8A8278', textTransform: 'uppercase', marginBottom: 24 }}>
-              IDEAS &nbsp;→&nbsp; CONNECTIONS &nbsp;→&nbsp; CLARITY
+              MAP IDEAS &nbsp;•&nbsp; CONNECT KNOWLEDGE &nbsp;•&nbsp; BUILD CLARITY
             </p>
 
             {/* Headline */}
@@ -442,8 +448,8 @@ export default function Home() {
               color: '#2C2C2C', lineHeight: 1.1, letterSpacing: '-0.02em',
               marginBottom: 20,
             }}>
-              Validate business ideas in{' '}
-              <span style={{ color: '#3D5A4C' }}>visual Knowledge Graphs</span>
+              Find the shape of your{' '}
+              <span style={{ color: '#3D5A4C' }}>next decision.</span>
             </h1>
 
             {/* Sub */}
@@ -451,8 +457,8 @@ export default function Home() {
               fontFamily: 'Inter', fontSize: 16, color: '#8A8278',
               lineHeight: 1.65, marginBottom: 36,
             }}>
-              Turn scattered information into a connected, visual map.<br />
-              Explore relationships, uncover insights, and make better decisions.
+              Prudex turns scattered business information into a living knowledge graph.<br />
+              Trace relationships, test assumptions, and move forward with conviction.
             </p>
 
             {/* Search bar */}
@@ -470,7 +476,7 @@ export default function Home() {
                 type="text"
                 value={prompt}
                 onChange={(e) => setPrompt(e.target.value)}
-                placeholder="e.g. Subscription box for indoor hydroponics…"
+                placeholder="Describe an idea, market, or decision to explore…"
                 style={{
                   flex: 1, background: 'transparent', border: 'none', outline: 'none',
                   fontFamily: 'Inter', fontSize: 14, color: '#2C2C2C',
@@ -491,16 +497,16 @@ export default function Home() {
                 onMouseOver={(e) => { if (!loading) (e.currentTarget as HTMLElement).style.background = '#3D5A4C'; }}
                 onMouseOut={(e) => { (e.currentTarget as HTMLElement).style.background = '#2C2C2C'; }}
               >
-                {loading ? <Loader2 size={15} style={{ animation: 'spin 1s linear infinite' }} /> : <>Generate Graph <ArrowRight size={14} /></>}
+                {loading ? <Loader2 size={15} style={{ animation: 'spin 1s linear infinite' }} /> : <>Map the idea <ArrowRight size={14} /></>}
               </button>
             </form>
 
             {/* Feature pills */}
             <div className="anim-fade-up-3" style={{ display: 'flex', justifyContent: 'center', gap: 28, flexWrap: 'wrap' }}>
               {[
-                { icon: <Sparkles size={14} />, text: 'From idea to insights in seconds' },
-                { icon: <Layers size={14} />,   text: 'Multi source knowledge mapping' },
-                { icon: <Network size={14} />,  text: 'Interactive canvas exploration' },
+                { icon: <Sparkles size={14} />, text: 'Trace meaningful signals' },
+                { icon: <Layers size={14} />,   text: 'Bring sources together' },
+                { icon: <Network size={14} />,  text: 'Explore every connection' },
               ].map(({ icon, text }) => (
                 <div key={text} style={{ display: 'flex', alignItems: 'center', gap: 8, fontFamily: 'Inter', fontSize: 12, color: '#8A8278' }}>
                   <span style={{ color: '#3D5A4C' }}>{icon}</span>
@@ -511,7 +517,7 @@ export default function Home() {
             </div>
 
             {/* Right column — node cards */}
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 0, width: 172, flexShrink: 0, alignItems: 'flex-end' }}>
+            <div className="hero-orbit hero-orbit-right" style={{ display: 'flex', flexDirection: 'column', gap: 0, width: 172, flexShrink: 0, alignItems: 'flex-end' }}>
               {HERO_CARDS.filter((_, i) => i >= 3).map((card, i) => (
                 <div key={card.id} style={{ width: '100%' }}>
                   {i < 2 && (
@@ -544,7 +550,7 @@ export default function Home() {
           {/* Graph header strip */}
           <div className="mb-4 flex items-center justify-between border-b border-[#ede9e2] py-4 pb-3">
             <div>
-              <h2 style={{ fontFamily: 'Playfair Display, serif', fontWeight: 600, fontSize: 20, color: '#2C2C2C', margin: 0 }}>Business Decision Flow</h2>
+              <h2 style={{ fontFamily: 'Playfair Display, serif', fontWeight: 600, fontSize: 20, color: '#2C2C2C', margin: 0 }}>Prudex knowledge map</h2>
               <p style={{ fontFamily: 'Inter', fontSize: 12, color: '#8A8278', margin: '2px 0 0' }}>
                 {graphData.nodes?.length ?? 0} analysis nodes · {graphData.edges?.length ?? 0} decision paths · select any node to explore
               </p>

@@ -3,15 +3,15 @@
 import ForceGraph2D, { ForceGraphMethods } from 'react-force-graph-2d';
 import * as d3 from 'd3-force';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { GraphData as PulseGraphData } from '@/lib/storage';
+import { GraphData as PrudexGraphData } from '@/lib/storage';
 
 interface GraphCanvasProps {
-  data: PulseGraphData;
+  data: PrudexGraphData;
   selectedNodeId?: string;
-  onNodeClick: (node: PulseGraphData['nodes'][number]) => void;
+  onNodeClick: (node: PrudexGraphData['nodes'][number]) => void;
 }
 
-type CanvasNode = PulseGraphData['nodes'][number] & {
+type CanvasNode = PrudexGraphData['nodes'][number] & {
   level: number;
   x?: number;
   y?: number;
@@ -68,13 +68,13 @@ function roundedRect(ctx: CanvasRenderingContext2D, x: number, y: number, width:
   ctx.closePath();
 }
 
-function graphLevel(node: PulseGraphData['nodes'][number], rootId: string) {
+function graphLevel(node: PrudexGraphData['nodes'][number], rootId: string) {
   const explicitLevel = Number(node.level);
   if (explicitLevel >= 1 && explicitLevel <= 4) return explicitLevel;
   return node.id === rootId ? 1 : TYPE_FALLBACK_LEVEL[node.type.toLowerCase()] ?? 3;
 }
 
-function makeGraphData(data: PulseGraphData): { nodes: CanvasNode[]; links: CanvasLink[] } {
+function makeGraphData(data: PrudexGraphData): { nodes: CanvasNode[]; links: CanvasLink[] } {
   const root = data.nodes.find((node) => Number(node.level) === 1) ?? data.nodes.find((node) => node.type.toLowerCase() === 'concept') ?? data.nodes[0];
   if (!root) return { nodes: [], links: [] };
   const nonRootNodes = data.nodes.filter((node) => node.id !== root.id);

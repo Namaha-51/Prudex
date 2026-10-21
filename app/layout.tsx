@@ -2,8 +2,8 @@ import type { Metadata } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "PulseGraph — Business Decision Maps",
-  description: "Turn a business idea into an interactive decision flow of demand signals, customer insights, risks, bottlenecks, and AI projections.",
+  title: "Prudex — 3D Knowledge Graphs",
+  description: "Turn a business idea into an interactive knowledge graph of demand signals, customer insights, risks, bottlenecks, and AI projections.",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

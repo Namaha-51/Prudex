@@ -2,7 +2,7 @@ import localforage from 'localforage';
 
 // Configure IndexedDB database instance
 localforage.config({
-  name: 'PulseGraph',
+  name: 'Prudex',
   storeName: 'ephemeral_session_data',
 });
 
