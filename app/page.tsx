@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useRef } from 'react';
 import dynamic from 'next/dynamic';
-import { nukeSession, getSessionGraph, saveSessionGraph, GraphData } from '@/lib/storage';
+import { nukeSession, saveSessionGraph, GraphData } from '@/lib/storage';
 import { Trash2, Search, Loader2, X, Send, ArrowRight, Layers, Network, Sparkles } from 'lucide-react';
 
 const GraphCanvas = dynamic(() => import('@/components/GraphCanvas'), { ssr: false });
@@ -245,10 +245,161 @@ function NodeDrawer({
   );
 }
 
+type SimulationFields = {
+  concept: string;
+  targetUser: string;
+  coreProblem: string;
+  expectedPricePoint: string;
+  acquisitionChannel: string;
+};
+
+const EMPTY_GRAPH: GraphData = { nodes: [], edges: [] };
+
+function createStructuredBrief(fields: SimulationFields) {
+  return JSON.stringify(
+    {
+      business_simulation: {
+        concept: fields.concept.trim(),
+        target_user: fields.targetUser.trim(),
+        core_problem: fields.coreProblem.trim(),
+        expected_price_point: fields.expectedPricePoint.trim(),
+        acquisition_channel: fields.acquisitionChannel.trim(),
+      },
+    },
+    null,
+    2,
+  );
+}
+
+function StructuredQuestionnaire({
+  onSubmit,
+  requestError,
+}: {
+  onSubmit: (fields: SimulationFields) => void;
+  requestError: string | null;
+}) {
+  const [fields, setFields] = useState<SimulationFields>({
+    concept: '',
+    targetUser: '',
+    coreProblem: '',
+    expectedPricePoint: '',
+    acquisitionChannel: '',
+  });
+  const [hasAttemptedSubmit, setHasAttemptedSubmit] = useState(false);
+  const hasMissingField = Object.values(fields).some((value) => !value.trim());
+
+  const updateField = (field: keyof SimulationFields, value: string) => {
+    setFields((current) => ({ ...current, [field]: value }));
+  };
+
+  const fieldStyle = (field: keyof SimulationFields): React.CSSProperties => ({
+    width: '100%',
+    boxSizing: 'border-box',
+    border: `1px solid ${hasAttemptedSubmit && !fields[field].trim() ? '#D66A75' : '#D8D3C8'}`,
+    borderRadius: 12,
+    background: '#FFFEFD',
+    outline: 'none',
+    padding: '11px 13px',
+    color: '#2C2C2C',
+    fontFamily: 'Inter, sans-serif',
+    fontSize: 14,
+    lineHeight: 1.45,
+    transition: 'border-color 160ms ease, box-shadow 160ms ease',
+  });
+
+  const renderField = (
+    field: keyof SimulationFields,
+    label: string,
+    placeholder: string,
+    multiline = false,
+  ) => (
+    <label key={field} style={{ display: 'block' }}>
+      <span style={{ display: 'block', marginBottom: 7, fontFamily: 'Inter, sans-serif', fontWeight: 600, fontSize: 13, color: '#3B3936' }}>
+        {label} <span style={{ color: '#B85C3A' }}>*</span>
+      </span>
+      {multiline ? (
+        <textarea
+          required
+          value={fields[field]}
+          onChange={(event) => updateField(field, event.target.value)}
+          placeholder={placeholder}
+          rows={3}
+          style={{ ...fieldStyle(field), resize: 'vertical', minHeight: 94 }}
+        />
+      ) : (
+        <input
+          required
+          value={fields[field]}
+          onChange={(event) => updateField(field, event.target.value)}
+          placeholder={placeholder}
+          style={fieldStyle(field)}
+        />
+      )}
+    </label>
+  );
+
+  return (
+    <section className="relative flex min-h-[calc(100vh-64px)] flex-1 items-center justify-center overflow-hidden px-5 py-10">
+      <OrganicBg />
+      <form
+        className="relative z-10 w-full max-w-[760px] rounded-3xl border border-[#d8d3c8] bg-white/95 p-6 shadow-[0_20px_60px_rgba(59,49,36,0.12)] backdrop-blur-sm sm:p-9"
+        noValidate
+        onSubmit={(event) => {
+          event.preventDefault();
+          setHasAttemptedSubmit(true);
+          if (!hasMissingField) onSubmit(fields);
+        }}
+      >
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 18 }}>
+          <span className="flex h-9 w-9 items-center justify-center rounded-full bg-[#edf5ef] text-[#405e4b]"><Sparkles size={17} /></span>
+          <span style={{ fontFamily: 'DM Mono, monospace', fontSize: 10, letterSpacing: '0.16em', color: '#766F66', textTransform: 'uppercase' }}>Ground your analysis</span>
+        </div>
+        <h1 style={{ margin: 0, fontFamily: 'Playfair Display, serif', fontWeight: 600, fontSize: 'clamp(30px, 4vw, 42px)', lineHeight: 1.08, color: '#292724', letterSpacing: '-0.03em' }}>
+          Start with a structured business brief.
+        </h1>
+        <p style={{ margin: '12px 0 26px', maxWidth: 600, fontFamily: 'Inter, sans-serif', fontSize: 15, lineHeight: 1.65, color: '#766F66' }}>
+          Give Prudex the five essentials. We’ll turn them into a clear, data-rich decision map instead of guessing from a vague prompt.
+        </p>
+
+        {(hasAttemptedSubmit && hasMissingField) || requestError ? (
+          <div role="alert" style={{ marginBottom: 20, border: '1px solid #efb8bd', borderRadius: 12, background: '#fff5f5', color: '#A64752', padding: '10px 12px', fontFamily: 'Inter, sans-serif', fontSize: 13 }}>
+            {requestError || 'Please complete all fields to simulate.'}
+          </div>
+        ) : null}
+
+        <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
+          {renderField('concept', 'The Concept', 'e.g., Mobile sensory-deprivation pods')}
+          {renderField('targetUser', 'Target User', 'e.g., Corporate employees in Tier-1 cities')}
+          <div className="sm:col-span-2">
+            {renderField('coreProblem', 'The Core Problem', 'e.g., High stress and no space for deep rest during work hours', true)}
+          </div>
+          {renderField('expectedPricePoint', 'Expected Price Point', 'e.g., $20 for a 30-min session')}
+          {renderField('acquisitionChannel', 'Acquisition Channel', 'e.g., B2B HR partnerships and LinkedIn ads')}
+        </div>
+
+        <div className="mt-7 flex flex-col gap-4 border-t border-[#ede9e2] pt-6 sm:flex-row sm:items-center sm:justify-between">
+          <p style={{ margin: 0, maxWidth: 300, fontFamily: 'Inter, sans-serif', fontSize: 12, lineHeight: 1.5, color: '#8A8278' }}>
+            All five inputs shape this private simulation and its knowledge map.
+          </p>
+          <button
+            type="submit"
+            className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#2c2c2c] px-5 py-3 font-semibold text-white transition-colors hover:bg-[#405e4b] focus:outline-none focus:ring-2 focus:ring-[#405e4b] focus:ring-offset-2"
+            style={{ fontFamily: 'Inter, sans-serif', fontSize: 14 }}
+          >
+            Run Prudex Simulation <ArrowRight size={15} />
+          </button>
+        </div>
+      </form>
+    </section>
+  );
+}
+
 /* ─── Main page ─────────────────────────────────────────────────── */
 export default function Home() {
   const [prompt, setPrompt] = useState('');
   const [loading, setLoading] = useState(false);
+  const [view, setView] = useState<'questionnaire' | 'loading' | 'graph'>('questionnaire');
+  const [requestError, setRequestError] = useState<string | null>(null);
   const [graphData, setGraphData] = useState<GraphData | null>(null);
   const [selectedNode, setSelectedNode] = useState<any | null>(null);
   const [analysisContext, setAnalysisContext] = useState('');
@@ -257,35 +408,39 @@ export default function Home() {
   const [conversationHistory, setConversationHistory] = useState<Array<{ role: string; text: string }>>([]);
   const [chatLoading, setChatLoading] = useState(false);
 
-  useEffect(() => {
-    getSessionGraph().then((data) => {
-      if (!data) return;
-      setGraphData(data);
-      setAnalysisContext(data.prompt || data.nodes.find((node) => node.type.toLowerCase() === 'concept')?.label || '');
-    });
-  }, []);
+  const openQuestionnaire = () => {
+    setSelectedNode(null);
+    setRequestError(null);
+    setView('questionnaire');
+  };
 
-  const handleGenerate = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!prompt.trim() || loading) return;
+  const handleGenerate = async (fields: SimulationFields) => {
+    if (loading) return;
+    const structuredPrompt = createStructuredBrief(fields);
+    setPrompt(structuredPrompt);
+    setSelectedNode(null);
+    setRequestError(null);
+    setView('loading');
     setLoading(true);
     try {
       const res = await fetch('http://localhost:8000/api/generate-graph', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ prompt }),
+        body: JSON.stringify({ prompt: structuredPrompt }),
       });
       if (!res.ok) throw new Error('Failed to generate graph');
       const data: GraphData = await res.json();
-      const graphWithPrompt = { ...data, prompt };
+      const graphWithPrompt = { ...data, prompt: structuredPrompt };
       await saveSessionGraph(graphWithPrompt);
       setGraphData(graphWithPrompt);
-      setAnalysisContext(prompt);
+      setAnalysisContext(structuredPrompt);
       setChatMessages([]);
-      setConversationHistory([{ role: 'user', text: prompt }]);
+      setConversationHistory([{ role: 'user', text: structuredPrompt }]);
+      setView('graph');
     } catch (err) {
-      alert('Error connecting to backend.');
       console.error(err);
+      setRequestError('We could not start the simulation. Check that the local API is running and try again.');
+      setView('questionnaire');
     } finally {
       setLoading(false);
     }
@@ -328,6 +483,7 @@ export default function Home() {
       await nukeSession();
       setGraphData(null);
       setSelectedNode(null);
+      setView('questionnaire');
     }
   };
 
@@ -361,7 +517,7 @@ export default function Home() {
 
         {/* CTA / Session actions */}
         <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-          {graphData && (
+          {view === 'graph' && graphData && (
             <button
               onClick={handleNuke}
               style={{
@@ -378,6 +534,7 @@ export default function Home() {
             </button>
           )}
           <button
+            onClick={openQuestionnaire}
             style={{
               display: 'flex', alignItems: 'center', gap: 8,
               background: '#2C2C2C', border: 'none',
@@ -394,7 +551,30 @@ export default function Home() {
       </nav>
 
       {/* ── Content area ───────────────────────────────────────── */}
-      {!graphData ? (
+      {view === 'questionnaire' ? (
+        <StructuredQuestionnaire onSubmit={handleGenerate} requestError={requestError} />
+      ) : view === 'loading' ? (
+        <section className="graph-view-enter flex flex-1 flex-col bg-[#f5f2ee] px-4 pb-5 sm:px-8 sm:pb-8">
+          <div className="mb-4 border-b border-[#ede9e2] py-4 pb-3">
+            <h1 className="m-0 font-serif text-xl font-semibold text-[#2c2c2c]">Building your Prudex map</h1>
+            <p className="mt-1 font-sans text-xs text-[#8a8278]">Structuring your inputs into an explorable decision map…</p>
+          </div>
+          <div className="relative min-h-[75vh] flex-1 overflow-hidden rounded-2xl border border-[#d8d3c8] bg-[#fffefd] shadow-[0_4px_32px_rgba(0,0,0,0.07)]">
+            <GraphCanvas data={EMPTY_GRAPH} onNodeClick={() => undefined} />
+            <div className="absolute inset-0 z-10 grid place-items-center bg-[#fffefd]/80 backdrop-blur-[1px]">
+              <div className="flex flex-col items-center gap-4 rounded-2xl border border-[#d8d3c8] bg-white px-8 py-7 text-center shadow-lg">
+                <Loader2 size={26} className="animate-spin text-[#405e4b]" />
+                <div>
+                  <p className="m-0 font-serif text-lg font-semibold text-[#2c2c2c]">Mapping the essentials</p>
+                  <p className="mt-1 font-sans text-[13px] text-[#766f66]">Creating decision paths and metrics.</p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+      ) : null}
+
+      {false ? (
         /* HERO */
         <section style={{ flex: 1, overflow: 'hidden', minHeight: 'calc(100vh - 64px)', position: 'relative' }}>
           <OrganicBg />
@@ -462,7 +642,7 @@ export default function Home() {
             </p>
 
             {/* Search bar */}
-            <form className="anim-fade-up-3" onSubmit={handleGenerate}
+            <form className="anim-fade-up-3" onSubmit={(event) => event.preventDefault()}
               style={{
                 display: 'flex', alignItems: 'center', gap: 0,
                 background: '#FFFFFF', border: '1px solid #D8D3C8',
@@ -544,7 +724,7 @@ export default function Home() {
 
           </div>
         </section>
-      ) : (
+      ) : view === 'graph' && graphData ? (
         /* GRAPH VIEW */
         <section className="graph-view-enter flex flex-1 flex-col bg-[#f5f2ee] px-8 pb-8">
           {/* Graph header strip */}
@@ -557,7 +737,7 @@ export default function Home() {
             </div>
             <div style={{ display: 'flex', gap: 10 }}>
               <button
-                onClick={() => setGraphData(null)}
+                onClick={openQuestionnaire}
                 style={{
                   display: 'flex', alignItems: 'center', gap: 6,
                   background: '#FFFFFF', border: '1px solid #D8D3C8',
@@ -593,7 +773,7 @@ export default function Home() {
             )}
           </div>
         </section>
-      )}
+      ) : null}
     </main>
   );
 }
