@@ -254,6 +254,13 @@ type SimulationFields = {
 };
 
 const EMPTY_GRAPH: GraphData = { nodes: [], edges: [] };
+const EMPTY_SIMULATION_FIELDS: SimulationFields = {
+  concept: '',
+  targetUser: '',
+  coreProblem: '',
+  expectedPricePoint: '',
+  acquisitionChannel: '',
+};
 
 function createStructuredBrief(fields: SimulationFields) {
   return JSON.stringify(
@@ -273,23 +280,23 @@ function createStructuredBrief(fields: SimulationFields) {
 
 function StructuredQuestionnaire({
   onSubmit,
+  initialFields,
+  onFieldsChange,
   requestError,
 }: {
   onSubmit: (fields: SimulationFields) => void;
+  initialFields: SimulationFields;
+  onFieldsChange: (fields: SimulationFields) => void;
   requestError: string | null;
 }) {
-  const [fields, setFields] = useState<SimulationFields>({
-    concept: '',
-    targetUser: '',
-    coreProblem: '',
-    expectedPricePoint: '',
-    acquisitionChannel: '',
-  });
+  const [fields, setFields] = useState<SimulationFields>(initialFields);
   const [hasAttemptedSubmit, setHasAttemptedSubmit] = useState(false);
   const hasMissingField = Object.values(fields).some((value) => !value.trim());
 
   const updateField = (field: keyof SimulationFields, value: string) => {
-    setFields((current) => ({ ...current, [field]: value }));
+    const next = { ...fields, [field]: value };
+    setFields(next);
+    onFieldsChange(next);
   };
 
   const fieldStyle = (field: keyof SimulationFields): React.CSSProperties => ({
@@ -400,6 +407,7 @@ export default function Home() {
   const [loading, setLoading] = useState(false);
   const [view, setView] = useState<'questionnaire' | 'loading' | 'graph'>('questionnaire');
   const [requestError, setRequestError] = useState<string | null>(null);
+  const [questionnaireDraft, setQuestionnaireDraft] = useState<SimulationFields>(EMPTY_SIMULATION_FIELDS);
   const [graphData, setGraphData] = useState<GraphData | null>(null);
   const [selectedNode, setSelectedNode] = useState<any | null>(null);
   const [analysisContext, setAnalysisContext] = useState('');
@@ -411,6 +419,7 @@ export default function Home() {
   const openQuestionnaire = () => {
     setSelectedNode(null);
     setRequestError(null);
+    setQuestionnaireDraft(EMPTY_SIMULATION_FIELDS);
     setView('questionnaire');
   };
 
@@ -428,7 +437,11 @@ export default function Home() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ prompt: structuredPrompt }),
       });
-      if (!res.ok) throw new Error('Failed to generate graph');
+      if (!res.ok) {
+        const errorBody = await res.json().catch(() => null);
+        const detail = typeof errorBody?.detail === 'string' ? errorBody.detail : null;
+        throw new Error(detail || `The local API returned an error (${res.status}).`);
+      }
       const data: GraphData = await res.json();
       const graphWithPrompt = { ...data, prompt: structuredPrompt };
       await saveSessionGraph(graphWithPrompt);
@@ -439,7 +452,8 @@ export default function Home() {
       setView('graph');
     } catch (err) {
       console.error(err);
-      setRequestError('We could not start the simulation. Check that the local API is running and try again.');
+      const message = err instanceof Error ? err.message : 'We could not start the simulation. Check that the local API is running and try again.';
+      setRequestError(message);
       setView('questionnaire');
     } finally {
       setLoading(false);
@@ -552,7 +566,12 @@ export default function Home() {
 
       {/* ── Content area ───────────────────────────────────────── */}
       {view === 'questionnaire' ? (
-        <StructuredQuestionnaire onSubmit={handleGenerate} requestError={requestError} />
+        <StructuredQuestionnaire
+          onSubmit={handleGenerate}
+          initialFields={questionnaireDraft}
+          onFieldsChange={setQuestionnaireDraft}
+          requestError={requestError}
+        />
       ) : view === 'loading' ? (
         <section className="graph-view-enter flex flex-1 flex-col bg-[#f5f2ee] px-4 pb-5 sm:px-8 sm:pb-8">
           <div className="mb-4 border-b border-[#ede9e2] py-4 pb-3">
