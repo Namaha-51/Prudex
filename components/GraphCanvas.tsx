@@ -44,7 +44,7 @@ const FALLBACK_STYLE = { fill: '#f0f5f7', border: '#718390' };
 const R = 50;
 const LEVEL_GAP = 300;
 const LEAF_VERTICAL_GAP = 270;
-const MAX_LABEL_LINES = 4;
+const MAX_LABEL_LINES = 3;
 const TYPE_FALLBACK_LEVEL: Record<string, number> = {
   concept: 1,
   market: 2,
@@ -239,7 +239,6 @@ export default function GraphCanvas({ data, selectedNodeId, onNodeClick }: Graph
           const y = node.y ?? 0;
           const radius = node.radius;
           const selected = node.id === selectedNodeId;
-          const metric = node.metric || 'Metric to validate';
 
           ctx.save();
           // Set the exact font before measuring. Canvas measurements are only
@@ -294,21 +293,6 @@ export default function GraphCanvas({ data, selectedNodeId, onNodeClick }: Graph
           const startY = y - totalTextHeight / 2 + lineHeight / 2;
           lines.forEach((line, index) => ctx.fillText(line, x, startY + index * lineHeight));
 
-          // Each point carries its evidence or benchmark in a compact badge,
-          // so the map is useful before the user opens the detail drawer.
-          const metricFont = 9 / globalScale;
-          const metricHeight = 20 / globalScale;
-          const metricY = y + radius + 15 / globalScale;
-          ctx.font = `600 ${metricFont}px Inter, ui-sans-serif, system-ui, sans-serif`;
-          const metricWidth = ctx.measureText(metric).width + 10 / globalScale;
-          roundedRect(ctx, x - metricWidth / 2, metricY - metricHeight / 2, metricWidth, metricHeight, 10 / globalScale);
-          ctx.fillStyle = 'rgba(255, 255, 255, 0.96)';
-          ctx.fill();
-          ctx.lineWidth = 1 / globalScale;
-          ctx.strokeStyle = node.border;
-          ctx.stroke();
-          ctx.fillStyle = '#334155';
-          ctx.fillText(metric, x, metricY + 0.5 / globalScale);
           ctx.restore();
         }}
         nodePointerAreaPaint={(node, color, ctx) => {

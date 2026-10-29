@@ -125,6 +125,7 @@ function NodeDrawer({
     opportunity: '#3D5A4C', market: '#C4973B',
   };
   const dotColor = typeColors[node.type?.toLowerCase()] || '#8A8278';
+  const detailedAnalysis = node.detailed_analysis || [node.summary, node.metric].filter(Boolean).join(' ');
 
   return (
     <div
@@ -149,22 +150,24 @@ function NodeDrawer({
             <X size={14} />
           </button>
         </div>
-        {node.summary && (
-          <p style={{ fontFamily: 'Inter', fontSize: 12, color: '#8A8278', lineHeight: 1.6, marginTop: 10, marginBottom: 0 }}>{node.summary}</p>
-        )}
-        {node.metric && (
-          <div style={{ display: 'inline-flex', alignItems: 'center', marginTop: 10, padding: '5px 8px', borderRadius: 999, background: '#F5F2EE', border: `1px solid ${dotColor}55`, color: '#435163', fontFamily: 'DM Mono, monospace', fontSize: 10, fontWeight: 600 }}>
-            {node.metric}
-          </div>
-        )}
       </div>
 
       {/* Chat messages */}
       <div style={{ flex: 1, overflowY: 'auto', padding: '14px 18px', display: 'flex', flexDirection: 'column', gap: 10 }}>
+        {detailedAnalysis && (
+          <article style={{ border: '1px solid #EDE9E2', borderRadius: 12, background: '#F9F7F4', padding: '12px 13px' }}>
+            <div style={{ color: dotColor, fontFamily: 'DM Mono, monospace', fontSize: 9, fontWeight: 700, letterSpacing: '0.11em', textTransform: 'uppercase' }}>
+              Detailed analysis
+            </div>
+            <p style={{ margin: '7px 0 0', color: '#4A4A4A', fontFamily: 'Inter, sans-serif', fontSize: 12, lineHeight: 1.65, whiteSpace: 'pre-wrap' }}>
+              {detailedAnalysis}
+            </p>
+          </article>
+        )}
         {messages.length === 0 && (
           <div style={{ padding: '13px 14px', background: '#F5F2EE', border: '1px solid #EDE9E2', borderRadius: 12, color: '#766F66', fontFamily: 'Inter', fontSize: 12, lineHeight: 1.6 }}>
             <strong style={{ display: 'block', color: '#2C2C2C', marginBottom: 4 }}>What this means for your idea</strong>
-            The brief above is tied to your original query. Ask a follow-up and the AI will respond specifically about <strong>{node.label}</strong>.
+            The analysis above is tied to your original query. Ask a follow-up and the AI will respond specifically about <strong>{node.label}</strong>.
           </div>
         )}
         {messages.map((msg, idx) => (

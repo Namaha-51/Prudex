@@ -13,6 +13,7 @@ export interface GraphData {
     type: string;
     summary: string;
     metric?: string;
+    detailed_analysis?: string;
     level?: number;
   }>;
   edges: Array<{ source: string; target: string; relationship: string }>;
