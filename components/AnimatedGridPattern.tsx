@@ -8,7 +8,7 @@
  */
 export default function AnimatedGridPattern() {
   return (
-    <div className="pointer-events-none fixed inset-0 z-0 overflow-hidden bg-white" aria-hidden="true">
+    <div className="pointer-events-none absolute inset-0 z-0 overflow-hidden bg-white" aria-hidden="true">
       <svg className="h-full w-full" xmlns="http://www.w3.org/2000/svg">
         <defs>
           <pattern id="prudex-expanding-grid" width="36" height="36" patternUnits="userSpaceOnUse">

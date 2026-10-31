@@ -1,31 +1,40 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { AlertTriangle, CircleUserRound, Crosshair, ShieldCheck } from 'lucide-react';
+import { AlertTriangle, CircleUserRound, Crosshair } from 'lucide-react';
 import { drag } from 'd3-drag';
 import { select } from 'd3-selection';
 import { zoom, zoomIdentity } from 'd3-zoom';
 import type { GraphData as PrudexGraphData } from '@/lib/storage';
+import CompetitorForesight from '@/components/CompetitorForesight';
 
 interface GraphCanvasProps {
   data: PrudexGraphData;
   selectedNodeId?: string;
-  onNodeClick: (node: PrudexGraphData['nodes'][number]) => void;
+  onNodeClick: (node: PrudexGraphData['nodes'][number], interaction: 'node' | 'persona') => void;
 }
 
 type BoardNode = PrudexGraphData['nodes'][number] & { x: number; y: number };
 type BoardLink = { source: BoardNode; target: BoardNode; relationship: string; injected?: boolean; color?: string };
 type BoardPosition = Pick<BoardNode, 'x' | 'y'>;
 
-const BOARD_WIDTH = 3400;
-const BOARD_HEIGHT = 1800;
-const CARD_WIDTH = 340;
-const CARD_HEIGHT = 174;
-const CHEAT_WIDTH = 660;
-const CHEAT_MIN_HEIGHT = 680;
+const BOARD_WIDTH = 7200;
+const BOARD_HEIGHT = 2700;
+// Tree nodeSize and separation distances are intentionally large: a maximum
+// of three children per node can occupy each row without card or path overlap.
+const NODE_SIZE = [380, 190] as const;
+const [CARD_WIDTH, CARD_HEIGHT] = NODE_SIZE;
+const TREE_DX = 720;
+const TREE_DY = 600;
+const CHEAT_WIDTH = 820;
+const CHEAT_MIN_HEIGHT = 900;
 const CHEAT_X = BOARD_WIDTH + 240;
 const CHEAT_Y = 340;
-const CONTENT_WIDTH = CHEAT_X + CHEAT_WIDTH + 130;
+const COMPETITOR_WIDTH = CHEAT_WIDTH;
+const COMPETITOR_HEIGHT = CHEAT_MIN_HEIGHT;
+const COMPETITOR_X = BOARD_WIDTH - COMPETITOR_WIDTH - 280;
+const COMPETITOR_Y = 360;
+const CONTENT_WIDTH = BOARD_WIDTH;
 
 const CARD_STYLES: Record<PrudexGraphData['nodes'][number]['node_type'], { accent: string; surface: string }> = {
   core: { accent: '#000000', surface: '#FFFFFF' },
@@ -35,16 +44,29 @@ const CARD_STYLES: Record<PrudexGraphData['nodes'][number]['node_type'], { accen
   solution: { accent: '#15803D', surface: '#FFFFFF' },
 };
 
+const STATUS_STYLES: Record<PrudexGraphData['nodes'][number]['node_status'], { accent: string; surface: string; border: string; label: string }> = {
+  GREEN: { accent: '#15803D', surface: '#F0FDF4', border: '#22C55E', label: 'VALIDATED ADVANTAGE' },
+  RED: { accent: '#B91C1C', surface: '#FEF2F2', border: '#EF4444', label: 'IMPLEMENTATION FRICTION' },
+  GREY: { accent: '#52525B', surface: '#FAFAFA', border: '#A1A1AA', label: 'STRATEGIC CONTEXT' },
+};
+
 function nodeType(node: PrudexGraphData['nodes'][number]) {
   return node.node_type in CARD_STYLES ? node.node_type : 'core';
 }
 
 function nodeVerdict(node: PrudexGraphData['nodes'][number]) {
-  return node.node_verdict?.trim() || node.label;
+  return node.node_title?.trim() || node.node_verdict?.trim() || node.label;
+}
+
+function nodeStatus(node: PrudexGraphData['nodes'][number]): PrudexGraphData['nodes'][number]['node_status'] {
+  if (node.node_status === 'GREEN' || node.node_status === 'RED' || node.node_status === 'GREY') return node.node_status;
+  if (Number(node.level) === 4 || node.sentiment_type === 'red' || node.node_type === 'drop_off') return 'RED';
+  if (Number(node.level) === 3 || node.node_type === 'solution') return 'GREEN';
+  return 'GREY';
 }
 
 function isFrictionNode(node: BoardNode) {
-  return node.node_type === 'drop_off' || /drop[\s-]?off|objection|friction|risk/i.test(nodeVerdict(node));
+  return nodeStatus(node) === 'RED';
 }
 
 function isFrictionLink(link: BoardLink) {
@@ -92,10 +114,8 @@ function equallySpaced(count: number, min: number, max: number) {
 }
 
 function createBoard(data: PrudexGraphData): { nodes: BoardNode[]; links: BoardLink[] } {
-  const root = data.nodes.find((node) => Number(node.level) === 1) ?? data.nodes[0];
-  if (!root) return { nodes: [], links: [] };
-
-  const level = (node: PrudexGraphData['nodes'][number]) => Math.min(4, Math.max(1, Number(node.level) || (node.id === root.id ? 1 : 3)));
+  if (!data.nodes.length) return { nodes: [], links: [] };
+  const level = (node: PrudexGraphData['nodes'][number]) => Math.min(4, Math.max(1, Number(node.level) || 2));
   const sourceNodes = [...data.nodes].sort((a, b) => level(a) - level(b) || nodeVerdict(a).localeCompare(nodeVerdict(b)));
   const byId = new Map(sourceNodes.map((node) => [node.id, node]));
   const children = new Map<string, PrudexGraphData['nodes'][number][]>();
@@ -108,21 +128,27 @@ function createBoard(data: PrudexGraphData): { nodes: BoardNode[]; links: BoardL
   });
 
   const coordinates = new Map<string, BoardPosition>();
-  coordinates.set(root.id, { x: (BOARD_WIDTH - CARD_WIDTH) / 2, y: 100 });
-  const pillars = sourceNodes.filter((node) => level(node) === 2);
-  const pillarCenters = equallySpaced(pillars.length, 560, BOARD_WIDTH - 560);
+  const pillars = sourceNodes.filter((node) => level(node) === 1);
+  const pillarCenters = equallySpaced(pillars.length, TREE_DX * 1.25, BOARD_WIDTH - TREE_DX * 1.25);
   pillars.forEach((pillar, index) => {
     const centerX = pillarCenters[index];
-    coordinates.set(pillar.id, { x: centerX - CARD_WIDTH / 2, y: 540 });
-    const reactions = children.get(pillar.id) ?? [];
-    const reactionCenters = equallySpaced(reactions.length, centerX - 270, centerX + 270);
-    reactions.forEach((reaction, reactionIndex) => {
-      const reactionCenter = reactionCenters[reactionIndex];
-      coordinates.set(reaction.id, { x: reactionCenter - CARD_WIDTH / 2, y: 1010 });
-      (children.get(reaction.id) ?? []).forEach((outcome, outcomeIndex) => {
-        coordinates.set(outcome.id, {
-          x: reactionCenter - CARD_WIDTH / 2 + (outcomeIndex % 2 === 0 ? -130 : 130),
-          y: 1480 + Math.floor(outcomeIndex / 2) * 310,
+    coordinates.set(pillar.id, { x: centerX - CARD_WIDTH / 2, y: 120 });
+    const topics = children.get(pillar.id) ?? [];
+    const topicCenters = equallySpaced(topics.length, centerX - TREE_DX * 0.62, centerX + TREE_DX * 0.62);
+    topics.forEach((topic, topicIndex) => {
+      const topicCenter = topicCenters[topicIndex];
+      coordinates.set(topic.id, { x: topicCenter - CARD_WIDTH / 2, y: 120 + TREE_DY });
+      const advantages = children.get(topic.id) ?? [];
+      const advantageCenters = equallySpaced(advantages.length, topicCenter - TREE_DX * 0.34, topicCenter + TREE_DX * 0.34);
+      advantages.forEach((advantage, advantageIndex) => {
+        const advantageCenter = advantageCenters[advantageIndex];
+        coordinates.set(advantage.id, { x: advantageCenter - CARD_WIDTH / 2, y: 120 + TREE_DY * 2 });
+        const frictions = children.get(advantage.id) ?? [];
+        frictions.forEach((friction, frictionIndex) => {
+          coordinates.set(friction.id, {
+            x: advantageCenter - CARD_WIDTH / 2 + (frictionIndex - (frictions.length - 1) / 2) * TREE_DX * 0.34,
+            y: 120 + TREE_DY * 3,
+          });
         });
       });
     });
@@ -131,7 +157,7 @@ function createBoard(data: PrudexGraphData): { nodes: BoardNode[]; links: BoardL
   sourceNodes.filter((node) => !coordinates.has(node.id)).forEach((node, index) => {
     const column = index % 5;
     const row = Math.floor(index / 5);
-    coordinates.set(node.id, { x: 180 + column * 470, y: 1040 + row * 330 });
+    coordinates.set(node.id, { x: 320 + column * (CARD_WIDTH + TREE_DX * 0.34), y: 120 + TREE_DY * 2 + row * (CARD_HEIGHT + TREE_DY * 0.22) });
   });
 
   // Conversation additions are placed beside their active parent after the
@@ -162,9 +188,9 @@ function createBoard(data: PrudexGraphData): { nodes: BoardNode[]; links: BoardL
     linkedTargets.add(target.id);
     links.push({ source, target, relationship: edge.relationship || 'connects', injected: edge.injected, color: edge.color });
   });
-  nodes.filter((node) => node.id !== root.id && !linkedTargets.has(node.id)).forEach((node) => {
-    const parent = nodes.find((candidate) => level(candidate) === level(node) - 1) ?? boardNodeById.get(root.id)!;
-    links.push({ source: parent, target: node, relationship: level(node) === 2 ? 'frames focus' : 'reveals signal' });
+  nodes.filter((node) => level(node) > 1 && !linkedTargets.has(node.id)).forEach((node) => {
+    const parent = nodes.find((candidate) => level(candidate) === level(node) - 1);
+    if (parent) links.push({ source: parent, target: node, relationship: 'reveals signal' });
   });
   return { nodes, links };
 }
@@ -174,12 +200,26 @@ function edgePath(link: BoardLink) {
   const startY = link.source.y + CARD_HEIGHT;
   const endX = link.target.x + CARD_WIDTH / 2;
   const endY = link.target.y;
-  const bend = Math.max(160, Math.abs(endY - startY) * 0.46);
+  // A deterministic nudge gives every connector a hand-inked, organic bend
+  // without causing paths to jump when React redraws the board.
+  const signature = `${link.source.id}:${link.target.id}`.split('').reduce((total, character) => total + character.charCodeAt(0), 0);
+  const sway = ((signature % 19) - 9) * 5;
+  const bend = Math.max(150, Math.abs(endY - startY) * 0.42);
+  const middleX = (startX + endX) / 2 + sway;
+  const middleY = (startY + endY) / 2;
   return {
-    path: `M ${startX} ${startY} C ${startX} ${startY + bend}, ${endX} ${endY - bend}, ${endX} ${endY}`,
-    labelX: (startX + endX) / 2,
-    labelY: (startY + endY) / 2,
+    path: `M ${startX} ${startY} C ${startX + sway * 0.3} ${startY + bend * 0.54}, ${middleX - sway * 0.5} ${middleY - 34}, ${middleX} ${middleY} S ${endX - sway * 0.3} ${endY - bend * 0.48}, ${endX} ${endY}`,
+    sketchPath: `M ${startX + 3} ${startY + 1} C ${startX + sway * 0.3 + 5} ${startY + bend * 0.54 - 5}, ${middleX - sway * 0.5 - 6} ${middleY - 27}, ${middleX + 4} ${middleY - 2} S ${endX - sway * 0.3 + 5} ${endY - bend * 0.48 + 3}, ${endX + 2} ${endY - 1}`,
+    labelX: middleX,
+    labelY: middleY,
   };
+}
+
+function organicCardPath(width: number, height: number, seed: string) {
+  const signature = seed.split('').reduce((total, character) => total + character.charCodeAt(0), 0);
+  const wobble = (offset: number) => ((signature + offset * 11) % 7) - 3;
+  const radius = 15;
+  return `M ${radius + wobble(1)} ${2 + wobble(2) * 0.2} H ${width - radius + wobble(3)} Q ${width + wobble(4) * 0.25} ${2 + wobble(5) * 0.2} ${width + wobble(6) * 0.2} ${radius + wobble(7)} V ${height - radius + wobble(8)} Q ${width + wobble(9) * 0.2} ${height + wobble(10) * 0.2} ${width - radius + wobble(11)} ${height + wobble(12) * 0.2} H ${radius + wobble(13)} Q ${wobble(14) * 0.2} ${height + wobble(15) * 0.2} ${wobble(16) * 0.2} ${height - radius + wobble(17)} V ${radius + wobble(18)} Q ${wobble(19) * 0.2} ${2 + wobble(20) * 0.2} ${radius + wobble(21)} ${2 + wobble(22) * 0.2} Z`;
 }
 
 function labelPillPath(x: number, y: number, width: number) {
@@ -193,10 +233,12 @@ export default function GraphCanvas({ data, selectedNodeId, onNodeClick }: Graph
   const worldRef = useRef<SVGGElement>(null);
   const nodeElementRefs = useRef(new Map<string, SVGGElement>());
   const cheatSheetRef = useRef<SVGGElement>(null);
+  const competitorRef = useRef<SVGGElement>(null);
   const hasInitialisedZoom = useRef(false);
   const initialBoard = useMemo(() => createBoard(data), [data]);
   const [nodePositions, setNodePositions] = useState<Record<string, BoardPosition>>({});
   const [cheatSheetPosition, setCheatSheetPosition] = useState<BoardPosition>({ x: CHEAT_X, y: CHEAT_Y });
+  const [competitorPosition, setCompetitorPosition] = useState<BoardPosition>({ x: COMPETITOR_X, y: COMPETITOR_Y });
   const board = useMemo(() => {
     const nodes = initialBoard.nodes.map((node) => ({ ...node, ...nodePositions[node.id] }));
     const nodesById = new Map(nodes.map((node) => [node.id, node]));
@@ -219,24 +261,22 @@ export default function GraphCanvas({ data, selectedNodeId, onNodeClick }: Graph
       })),
     };
   }, [initialBoard, nodePositions, data.edges]);
-  const summary = data.board_summary ?? {
-    mvp_definition: 'A focused business decision map.',
-    north_star_metric: 'Founders reaching a useful first decision.',
-    cheat_sheet_notes: ['Open a card to explore the evidence.', 'Keep the first workflow narrow.', 'Turn insights into a founder decision.'],
-  };
-  const playbookBuildLines = wrapText(summary.mvp_definition, 72, 8);
-  const playbookSignalHeadingY = 105 + playbookBuildLines.length * 24 + 34;
-  const playbookSignalLines = wrapText(summary.north_star_metric, 72, 8);
-  const playbookNotesHeadingY = playbookSignalHeadingY + 30 + playbookSignalLines.length * 24 + 34;
-  const playbookNotes = summary.cheat_sheet_notes.slice(0, 4).reduce<{ rows: { index: number; lines: string[]; y: number }[]; nextY: number }>((layout, note, index) => {
-    const lines = wrapText(note, 70, 4);
-    return {
-      rows: [...layout.rows, { index, lines, y: layout.nextY }],
-      nextY: layout.nextY + lines.length * 20 + 16,
-    };
-  }, { rows: [], nextY: playbookNotesHeadingY + 32 }).rows;
-  const lastPlaybookNote = playbookNotes[playbookNotes.length - 1];
-  const playbookHeight = Math.max(CHEAT_MIN_HEIGHT, (lastPlaybookNote?.y ?? playbookNotesHeadingY) + (lastPlaybookNote?.lines.length ?? 0) * 20 + 58);
+  const summary = data.board_summary;
+  const playbookSections = [
+    { title: 'CORE KPIs TO TRACK', color: '#4F46E5', items: summary.core_kpis },
+    { title: 'HARD DATA METRICS & BENCHMARKS', color: '#A16207', items: summary.hard_data_metrics },
+    { title: 'STEP-BY-STEP TACTICAL EXECUTION', color: '#15803D', items: summary.tactical_execution },
+  ].reduce<{ rows: { title: string; color: string; items: { index: number; lines: string[]; y: number }[]; headingY: number }[]; nextY: number }>((layout, section) => {
+    const headingY = layout.nextY;
+    const items = section.items.slice(0, 6).reduce<{ rows: { index: number; lines: string[]; y: number }[]; nextY: number }>((itemLayout, item, index) => {
+      const lines = wrapText(item, 86, 4);
+      return { rows: [...itemLayout.rows, { index, lines, y: itemLayout.nextY }], nextY: itemLayout.nextY + lines.length * 21 + 15 };
+    }, { rows: [], nextY: headingY + 30 });
+    return { rows: [...layout.rows, { title: section.title, color: section.color, items: items.rows, headingY }], nextY: items.nextY + 20 };
+  }, { rows: [], nextY: 92 }).rows;
+  const finalSection = playbookSections[playbookSections.length - 1];
+  const finalItem = finalSection?.items[finalSection.items.length - 1];
+  const playbookHeight = Math.max(CHEAT_MIN_HEIGHT, (finalItem?.y ?? 780) + (finalItem?.lines.length ?? 1) * 21 + 62);
   const personaSignals = board.nodes.filter(isPersonaSignal).map((node, index) => ({ node, ...personaGhostPosition(node, index) }));
 
   useEffect(() => {
@@ -251,7 +291,7 @@ export default function GraphCanvas({ data, selectedNodeId, onNodeClick }: Graph
     svgSelection.on('dblclick.zoom', null);
     if (!hasInitialisedZoom.current) {
       const { width, height } = svg.getBoundingClientRect();
-      const initialScale = Math.max(0.12, Math.min(0.68, (width - 120) / CONTENT_WIDTH, (height - 120) / BOARD_HEIGHT));
+      const initialScale = Math.max(0.24, Math.min(0.68, (width - 120) / CONTENT_WIDTH, (height - 120) / BOARD_HEIGHT));
       const initialTransform = zoomIdentity
         .translate((width - CONTENT_WIDTH * initialScale) / 2, (height - BOARD_HEIGHT * initialScale) / 2)
         .scale(initialScale);
@@ -284,11 +324,12 @@ export default function GraphCanvas({ data, selectedNodeId, onNodeClick }: Graph
       });
     });
     bindDrag(cheatSheetRef.current, cheatSheetPosition, setCheatSheetPosition);
-  }, [board.nodes, cheatSheetPosition]);
+    bindDrag(competitorRef.current, competitorPosition, setCompetitorPosition);
+  }, [board.nodes, cheatSheetPosition, competitorPosition]);
 
   return (
-    <div className="relative h-screen w-screen overflow-hidden bg-white">
-      <svg ref={svgRef} aria-label="Prudex decision map canvas" className="h-screen w-screen touch-none bg-white" width="100%" height="100%" role="application">
+    <div className="relative h-screen w-full overflow-hidden bg-white">
+      <svg ref={svgRef} aria-label="Prudex decision map canvas" className="h-screen w-full touch-none bg-white" width="100%" height="100%" role="application">
         <defs>
           <pattern id="blueprint-dot-grid" width="24" height="24" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r="0.9" fill="#D1D5DB" opacity="0.9" /></pattern>
           <filter id="card-shadow" x="-20%" y="-20%" width="140%" height="150%"><feDropShadow dx="0" dy="4" stdDeviation="5.5" floodColor="#000000" floodOpacity="0.08" /></filter>
@@ -303,7 +344,7 @@ export default function GraphCanvas({ data, selectedNodeId, onNodeClick }: Graph
 
         <g ref={worldRef}>
           {board.links.map((link) => {
-            const { path, labelX, labelY } = edgePath(link);
+            const { path, sketchPath, labelX, labelY } = edgePath(link);
             const friction = isFrictionLink(link);
             const accent = link.color ?? (friction ? '#B91C1C' : '#111827');
             const isDanger = accent === '#B91C1C' || accent === '#E82034';
@@ -311,6 +352,7 @@ export default function GraphCanvas({ data, selectedNodeId, onNodeClick }: Graph
             const label = shortText(link.relationship, 28);
             const labelWidth = Math.max(128, label.length * 8 + 34);
             return <g key={`${link.source.id}-${link.target.id}`}>
+              <path d={sketchPath} fill="none" stroke={accent} strokeWidth="1" strokeLinecap="round" opacity="0.32" strokeDasharray="3 7" />
               <path d={path} fill="none" stroke={accent} strokeWidth={isDanger ? 2.7 : 2.2} strokeLinecap="round" opacity="0.94" filter={isDanger ? 'url(#danger-glow)' : 'url(#edge-glow)'} markerEnd={marker} />
               <path d={labelPillPath(labelX, labelY, labelWidth)} fill="#FFFFFF" stroke={accent} strokeOpacity="0.62" strokeWidth="1" />
               <text x={labelX} y={labelY + 4.5} textAnchor="middle" fill="#111827" fontFamily="Inter, ui-sans-serif, system-ui, sans-serif" fontSize="13" fontWeight="700">{label}</text>
@@ -327,10 +369,12 @@ export default function GraphCanvas({ data, selectedNodeId, onNodeClick }: Graph
 
           {board.nodes.map((node) => {
             const kind = nodeType(node);
-            const style = CARD_STYLES[kind];
+            const status = nodeStatus(node);
+            const style = STATUS_STYLES[status];
             const selected = node.id === selectedNodeId;
             const verdictLines = wrapText(nodeVerdict(node), 19, 3);
             const textStartY = CARD_HEIGHT / 2 - ((verdictLines.length - 1) * 22) / 2 + 7;
+            const cardPath = organicCardPath(CARD_WIDTH, CARD_HEIGHT, node.id);
             return <g
               key={node.id}
               ref={(element) => { if (element) nodeElementRefs.current.set(node.id, element); else nodeElementRefs.current.delete(node.id); }}
@@ -340,16 +384,17 @@ export default function GraphCanvas({ data, selectedNodeId, onNodeClick }: Graph
               aria-pressed={selected}
               aria-label={`Open ${nodeVerdict(node)}`}
               style={{ cursor: 'grab' }}
-              onClick={() => onNodeClick(node)}
-              onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); onNodeClick(node); } }}
+              onClick={() => onNodeClick(node, 'node')}
+              onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); onNodeClick(node, 'node'); } }}
             >
-              <rect width={CARD_WIDTH} height={CARD_HEIGHT} rx="14" fill={style.surface} stroke="#111827" strokeWidth="1" filter="url(#card-shadow)" />
+              <path d={cardPath} fill={style.surface} stroke={style.border} strokeWidth={selected ? "3" : "1.5"} strokeLinejoin="round" filter="url(#card-shadow)" />
               <rect x="0" y="0" width="4" height={CARD_HEIGHT} rx="2" fill={style.accent} />
-              <path d={`M 20 25 H ${CARD_WIDTH - 20}`} stroke="#E5E7EB" strokeWidth="1" />
+              <path d={`M 20 25 H ${CARD_WIDTH - 20}`} stroke={style.border} strokeOpacity="0.28" strokeWidth="1" />
               <text x={CARD_WIDTH / 2} y={textStartY} textAnchor="middle" fill="#111827" fontFamily="Inter, ui-sans-serif, system-ui, sans-serif" fontSize="26" fontWeight="800" letterSpacing="-0.7">
                 {verdictLines.map((line, index) => <tspan key={`${line}-${index}`} x={CARD_WIDTH / 2} dy={index === 0 ? 0 : 22}>{line}</tspan>)}
               </text>
-              <text x="22" y={CARD_HEIGHT - 21} fill={style.accent} fontFamily="Inter, ui-sans-serif, system-ui, sans-serif" fontSize="10" fontWeight="800" letterSpacing="1.6">{kind.replace('_', ' ').toUpperCase()}</text>
+              <text x="22" y={CARD_HEIGHT - 21} fill={style.accent} fontFamily="Inter, ui-sans-serif, system-ui, sans-serif" fontSize="10" fontWeight="800" letterSpacing="1.25">{style.label}</text>
+              <text x={CARD_WIDTH - 22} y={CARD_HEIGHT - 21} textAnchor="end" fill="#71717A" fontFamily="Inter, ui-sans-serif, system-ui, sans-serif" fontSize="9" fontWeight="800" letterSpacing="1">L{node.level} · {kind.replace('_', ' ').toUpperCase()}</text>
             </g>;
           })}
 
@@ -363,8 +408,8 @@ export default function GraphCanvas({ data, selectedNodeId, onNodeClick }: Graph
               tabIndex={0}
               aria-label={`Open ${node.persona_name}'s perspective on ${nodeVerdict(node)}`}
               style={{ cursor: 'pointer' }}
-              onClick={() => onNodeClick(node)}
-              onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); onNodeClick(node); } }}
+              onClick={() => onNodeClick(node, 'persona')}
+              onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); onNodeClick(node, 'persona'); } }}
             >
               <text x={x} y={y - 47} textAnchor="middle" fill="#111827" fontFamily="Inter, ui-sans-serif, system-ui, sans-serif" fontSize="13" fontWeight="800">{shortText(node.persona_name ?? '', 24)}</text>
               <circle cx={x} cy={y} r="34" fill="#FFFFFF" stroke={accent} strokeWidth="1.5" filter={friction ? 'url(#danger-glow)' : 'url(#edge-glow)'} />
@@ -379,17 +424,19 @@ export default function GraphCanvas({ data, selectedNodeId, onNodeClick }: Graph
             <Crosshair x="28" y="28" width="24" height="24" color="#000000" strokeWidth={1.8} aria-hidden="true" />
             <text x="68" y="47" fill="#000000" fontFamily="Inter, ui-sans-serif, system-ui, sans-serif" fontSize="20" fontWeight="800" letterSpacing="1.3">FOUNDER PLAYBOOK</text>
             <path d={`M 26 67 H ${CHEAT_WIDTH - 26}`} stroke="#E5E7EB" />
-            <text x="30" y="86" fill="#6B7280" fontFamily="Inter, ui-sans-serif, system-ui, sans-serif" fontSize="13" fontWeight="800" letterSpacing="1.7">DAY-1 BUILD</text>
-            {playbookBuildLines.map((line, index) => <text key={`build-${line}-${index}`} x="30" y={105 + index * 24} fill="#111827" fontFamily="Inter, ui-sans-serif, system-ui, sans-serif" fontSize="17" fontWeight="600">{line}</text>)}
-            <text x="30" y={playbookSignalHeadingY} fill="#6B7280" fontFamily="Inter, ui-sans-serif, system-ui, sans-serif" fontSize="13" fontWeight="800" letterSpacing="1.7">SUCCESS SIGNAL</text>
-            {playbookSignalLines.map((line, index) => <text key={`signal-${line}-${index}`} x="30" y={playbookSignalHeadingY + 30 + index * 24} fill="#111827" fontFamily="Inter, ui-sans-serif, system-ui, sans-serif" fontSize="17" fontWeight="600">{line}</text>)}
-            <ShieldCheck x="30" y={playbookNotesHeadingY - 15} width="19" height="19" color="#15803D" strokeWidth={2} aria-hidden="true" />
-            <text x="58" y={playbookNotesHeadingY} fill="#6B7280" fontFamily="Inter, ui-sans-serif, system-ui, sans-serif" fontSize="13" fontWeight="800" letterSpacing="1.7">FOUNDER MOVES</text>
-            {playbookNotes.map(({ index, lines, y }) => <g key={`note-${index}`}>
-              <circle cx="36" cy={y - 6} r="4" fill="#15803D" />
-              {lines.map((line, lineIndex) => <text key={`${line}-${lineIndex}`} x="52" y={y + lineIndex * 20} fill="#374151" fontFamily="Inter, ui-sans-serif, system-ui, sans-serif" fontSize="15" fontWeight="500">{line}</text>)}
+            {playbookSections.map((section) => <g key={section.title}>
+              <text x="30" y={section.headingY} fill="#6B7280" fontFamily="Inter, ui-sans-serif, system-ui, sans-serif" fontSize="13" fontWeight="800" letterSpacing="1.35">{section.title}</text>
+              {section.items.map(({ index, lines, y }) => <g key={`${section.title}-${index}`}>
+                <circle cx="36" cy={y - 6} r="4" fill={section.color} />
+                {lines.map((line, lineIndex) => <text key={`${line}-${lineIndex}`} x="52" y={y + lineIndex * 21} fill="#111827" fontFamily="Inter, ui-sans-serif, system-ui, sans-serif" fontSize="16" fontWeight="600">{line}</text>)}
+              </g>)}
             </g>)}
             <text x="30" y={playbookHeight - 26} fill="#9CA3AF" fontFamily="Inter, ui-sans-serif, system-ui, sans-serif" fontSize="12" fontWeight="700" letterSpacing="1.3">DRAG TO REPOSITION</text>
+          </g>
+          <g ref={competitorRef} transform={`translate(${competitorPosition.x} ${competitorPosition.y})`} style={{ cursor: 'grab' }}>
+            <foreignObject width={COMPETITOR_WIDTH} height={COMPETITOR_HEIGHT} style={{ pointerEvents: 'auto' }}>
+              <CompetitorForesight data={data.competitor_foresight} />
+            </foreignObject>
           </g>
         </g>
       </svg>

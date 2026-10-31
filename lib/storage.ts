@@ -11,18 +11,24 @@ localforage.config({
 export interface GraphData {
   nodes: Array<{
     id: string;
+    node_title: string;
     label: string;
     node_verdict: string;
     type: string;
     node_type: 'core' | 'icp' | 'trade_off' | 'drop_off' | 'solution';
+    sentiment_type: 'red' | 'green';
+    node_status: 'GREEN' | 'RED' | 'GREY';
+    problem_statement: string;
     summary: string;
     metric?: string;
-    detailed_analysis?: string;
+    detailed_analysis: string;
     persona_name?: string;
     persona_type?: string;
+    persona_profiles: string[];
     persona_icon?: string;
     first_person_sentiment?: string;
-    suggested_solution?: string;
+    suggested_solution: string;
+    source_tag?: string;
     level?: number;
   }>;
   edges: Array<{
@@ -33,9 +39,86 @@ export interface GraphData {
     color?: string;
   }>;
   board_summary: {
-    mvp_definition: string;
-    north_star_metric: string;
-    cheat_sheet_notes: string[];
+    investment_thesis: string;
+    zero_to_one_moves: Array<{
+      sequence: number;
+      methodology: 'ZERO_TO_ONE' | 'SHOE_DOG';
+      action: string;
+      operating_detail: string;
+      success_signal: string;
+      failure_trigger: string;
+    }>;
+    shoe_dog_execution: Array<{
+      sequence: number;
+      methodology: 'ZERO_TO_ONE' | 'SHOE_DOG';
+      action: string;
+      operating_detail: string;
+      success_signal: string;
+      failure_trigger: string;
+    }>;
+    metrics: Array<{
+      metric: string;
+      test_boundary: string;
+      cadence: string;
+      owner: string;
+      why_it_matters: string;
+    }>;
+    first_30_days: string[];
+    failure_conditions: string[];
+    capital_discipline: string;
+    core_kpis: string[];
+    hard_data_metrics: string[];
+    tactical_execution: string[];
+    mvp_definition?: string;
+    north_star_metric?: string;
+    cheat_sheet_notes?: string[];
+  };
+  market_sentiment: {
+    personas: Array<{
+      id: string;
+      name: string;
+      designation: string;
+      market_importance: string;
+      verdict: string;
+      sentiment: 'POSITIVE' | 'CYNICAL' | 'SKEPTICAL' | 'NEUTRAL';
+      purchasing_power_tier: 'VALUE_CONSTRAINED' | 'MASS_MARKET' | 'ASPIRATIONAL' | 'AFFLUENT' | 'ENTERPRISE_BUDGET';
+      segment_type: 'CONSUMER' | 'B2B';
+      city: string;
+      state_or_region: string;
+      verdict_structure_id: string;
+      source: string;
+    }>;
+    consumer_responses: Array<{ persona: string; response: string; source: string }>;
+    reddit_insights: Array<{ thread: string; insight: string; source: string }>;
+  };
+  competitor_foresight: {
+    named_competitors: Array<{
+      name: string;
+      category: 'DIRECT' | 'INDIRECT' | 'LOCAL_ALTERNATIVE';
+      market: 'INDIA';
+      alternative_type: 'INDIAN_STARTUP' | 'LOCAL_WORKFLOW' | 'UNORGANISED_ALTERNATIVE' | 'GLOBAL_INCUMBENT';
+      competitive_pressure: string;
+      recent_product_or_market_move: string;
+      india_relevance: string;
+      evidence_status: 'SOURCE_LINKED' | 'HYPOTHESIS';
+      evidence_source: string;
+      evidence_url: string;
+    }>;
+    market_grounding: Array<{
+      id: string;
+      source_family: 'YC' | 'INC42' | 'LOCAL_WORKFLOW' | 'FOUNDER_RESEARCH';
+      source_reference: string;
+      source_url: string;
+      claim_or_research_angle: string;
+      evidence_status: 'SOURCE_LINKED' | 'HYPOTHESIS';
+    }>;
+    saturation_index: number;
+    standout_wedge: string;
+    foresight_timeline: {
+      months_down_the_line: string;
+      years_down_the_line: string;
+      decades_down_the_line: string;
+    };
   };
   prompt?: string;
 }
