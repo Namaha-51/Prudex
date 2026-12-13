@@ -1,0 +1,241 @@
+"""Real-company lookalike retrieval for Prudex.
+
+Given a business brief, return the closest real companies from
+knowledge_base/companies.json (built by ingest/build_company_corpus.py), with
+their outcome (Active / Acquired / Inactive / Public) and a source URL. The
+pipeline uses these as cited evidence instead of fixed per-domain lists.
+
+Ranking = Chroma vector similarity (same ONNX MiniLM model as rag_engine)
+plus a small lexical overlap score, an India boost when the brief mentions
+India, and a quota so dead companies are always represented.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, asdict
+import json
+from pathlib import Path
+import re
+from functools import lru_cache
+from threading import Lock
+
+try:
+    import chromadb
+    from chromadb.config import Settings
+    from chromadb.utils.embedding_functions.onnx_mini_lm_l6_v2 import ONNXMiniLM_L6_V2
+except ImportError:
+    chromadb = None
+    Settings = None
+    ONNXMiniLM_L6_V2 = None
+
+BASE_DIR = Path(__file__).resolve().parent
+COMPANIES_PATH = BASE_DIR / "knowledge_base" / "companies.json"
+VECTOR_STORE_DIR = BASE_DIR / ".prudex_chroma"
+EMBEDDING_CACHE_DIR = VECTOR_STORE_DIR / "embedding_model"
+COLLECTION_NAME = "prudex_companies_v1"
+UPSERT_BATCH = 500
+CANDIDATE_POOL = 60
+# Cosine similarity below this is "same vocabulary, different business".
+MIN_SIMILARITY = 0.45
+# Lexical fallback (no chromadb): minimum shared words and overlap ratio.
+LEXICAL_MIN_SHARED = 3
+LEXICAL_MIN_OVERLAP = 0.2
+
+STOPWORDS = frozenset(
+    "a an and are as at be by for from in into is it of on or our the their them this to "
+    "we with who what will your you via using use app platform tool tools based help helps "
+    "people users user business businesses company startup product service services".split()
+)
+INDIA_TERMS = ("india", "indian", "bharat", "bengaluru", "bangalore", "mumbai", "delhi",
+               "hyderabad", "pune", "chennai", "kolkata", "tier 2", "tier-2", "tier 3", "upi", "kirana", "inr", "₹")
+OUTCOME_LABEL = {
+    "Inactive": "shut down",
+    "Acquired": "acquired",
+    "Public": "public",
+    "Active": "still operating",
+}
+
+
+@dataclass(frozen=True)
+class CaseMatch:
+    id: str
+    name: str
+    one_liner: str
+    description: str
+    status: str
+    outcome: str
+    batch: str
+    launched_year: int | None
+    industry: str
+    subindustry: str
+    regions: list[str]
+    team_size: int | None
+    website: str
+    source_url: str
+    similarity: float
+
+    def to_dict(self) -> dict:
+        return asdict(self)
+
+    def evidence_line(self) -> str:
+        """One-line citation the LLM can quote verbatim."""
+        year = f", launched {self.launched_year}" if self.launched_year else ""
+        region = f", {self.regions[0]}" if self.regions else ""
+        return (
+            f"[{self.id}] {self.name} ({self.batch or 'YC'}{year}{region}; {self.outcome}): "
+            f"{self.one_liner or self.description[:200]}"
+        )
+
+
+def _tokens(text: str) -> set[str]:
+    return {t for t in re.findall(r"[a-z0-9]+", text.lower()) if len(t) > 2 and t not in STOPWORDS}
+
+
+def _document(record: dict) -> str:
+    return " | ".join(filter(None, (
+        record["name"], record["one_liner"], record["description"],
+        record["industry"], record["subindustry"], " ".join(record.get("tags") or []),
+    )))
+
+
+def _mentions_india(text: str) -> bool:
+    lowered = text.lower()
+    return any(term in lowered for term in INDIA_TERMS)
+
+
+class CaseEngine:
+    def __init__(self) -> None:
+        if not COMPANIES_PATH.exists():
+            raise FileNotFoundError(
+                f"{COMPANIES_PATH} is missing. Run: python ingest/build_company_corpus.py"
+            )
+        self.records: list[dict] = json.loads(COMPANIES_PATH.read_text(encoding="utf-8"))
+        self.by_id = {r["id"]: r for r in self.records}
+        self.token_index = {r["id"]: _tokens(_document(r)) for r in self.records}
+        if chromadb is None:
+            print("case_engine: chromadb is not installed; using weak lexical matching. pip install -r requirements.txt")
+        self.collection = self._open_collection() if chromadb is not None else None
+
+    def _open_collection(self):
+        VECTOR_STORE_DIR.mkdir(parents=True, exist_ok=True)
+        EMBEDDING_CACHE_DIR.mkdir(parents=True, exist_ok=True)
+        embedding_function = ONNXMiniLM_L6_V2()
+        embedding_function.DOWNLOAD_PATH = EMBEDDING_CACHE_DIR
+        client = chromadb.PersistentClient(
+            path=str(VECTOR_STORE_DIR), settings=Settings(anonymized_telemetry=False)
+        )
+        collection = client.get_or_create_collection(
+            name=COLLECTION_NAME,
+            embedding_function=embedding_function,
+            metadata={"hnsw:space": "cosine", "description": "Real companies (YC directory)"},
+        )
+        # Embedding ~6k records takes a minute or two on CPU, once.
+        if collection.count() < len(self.records):
+            existing = set(collection.get(include=[])["ids"])
+            missing = [r for r in self.records if r["id"] not in existing]
+            for start in range(0, len(missing), UPSERT_BATCH):
+                batch = missing[start:start + UPSERT_BATCH]
+                collection.upsert(
+                    ids=[r["id"] for r in batch],
+                    documents=[_document(r) for r in batch],
+                    metadatas=[{"status": r["status"]} for r in batch],
+                )
+        return collection
+
+    def _candidates(self, query: str) -> dict[str, float]:
+        """Return {id: vector_similarity} for the top candidate pool."""
+        if self.collection is not None:
+            result = self.collection.query(query_texts=[query], n_results=CANDIDATE_POOL, include=["distances"])
+            ids = result["ids"][0]
+            distances = result["distances"][0]
+            return {i: max(0.0, 1.0 - d) for i, d in zip(ids, distances)}
+        # Lexical fallback when chromadb is not installed. Word overlap is a weak
+        # signal, so require several shared words before calling it a lookalike.
+        query_tokens = _tokens(query)
+        scored = {
+            rid: len(query_tokens & toks) / (len(query_tokens) or 1)
+            for rid, toks in self.token_index.items()
+            if len(query_tokens & toks) >= LEXICAL_MIN_SHARED
+        }
+        top = sorted(scored.items(), key=lambda kv: kv[1], reverse=True)[:CANDIDATE_POOL]
+        return {rid: score for rid, score in top if score >= LEXICAL_MIN_OVERLAP}
+
+    def find_lookalikes(
+        self, brief_text: str, k: int = 8, min_dead: int = 2, min_similarity: float = MIN_SIMILARITY
+    ) -> list[CaseMatch]:
+        candidates = self._candidates(brief_text)
+        if self.collection is not None:
+            # No close analog is a finding in itself; never pad with weak matches.
+            candidates = {i: s for i, s in candidates.items() if s >= min_similarity}
+        query_tokens = _tokens(brief_text)
+        india = _mentions_india(brief_text)
+        ranked: list[tuple[float, dict, float]] = []
+        for rid, vector_sim in candidates.items():
+            record = self.by_id.get(rid)
+            if record is None:
+                continue
+            lexical = len(query_tokens & self.token_index[rid]) / (len(query_tokens) or 1)
+            score = 0.8 * vector_sim + 0.2 * lexical
+            if india and any("India" in r for r in record.get("regions") or []):
+                score += 0.05
+            ranked.append((score, record, vector_sim))
+        ranked.sort(key=lambda item: item[0], reverse=True)
+
+        picked = ranked[:k]
+        # Always show how similar ideas died, if any close ones did.
+        dead_in_pick = sum(1 for _, r, _ in picked if r["status"] == "Inactive")
+        if dead_in_pick < min_dead:
+            extra_dead = [x for x in ranked[k:k * 3] if x[1]["status"] == "Inactive"][: min_dead - dead_in_pick]
+            if extra_dead:
+                picked = picked[: k - len(extra_dead)] + extra_dead
+        return [self._to_match(record, sim) for _, record, sim in picked]
+
+    @staticmethod
+    def _to_match(record: dict, similarity: float) -> CaseMatch:
+        return CaseMatch(
+            id=record["id"], name=record["name"], one_liner=record["one_liner"],
+            description=record["description"], status=record["status"],
+            outcome=OUTCOME_LABEL.get(record["status"], record["status"].lower()),
+            batch=record.get("batch", ""), launched_year=record.get("launched_year"),
+            industry=record.get("industry", ""), subindustry=record.get("subindustry", ""),
+            regions=record.get("regions") or [], team_size=record.get("team_size"),
+            website=record.get("website", ""), source_url=record.get("source_url", ""),
+            similarity=round(similarity, 3),
+        )
+
+
+def evidence_packet(matches: list[CaseMatch]) -> str:
+    """Prompt block: numbered real cases the model must cite by [id]."""
+    if not matches:
+        return (
+            "REAL COMPANY CASES: no close analog in the YC corpus (it covers YC companies only, "
+            "so non-YC players may still exist). Say so plainly and mark every market claim as a hypothesis."
+        )
+    lines = "\n".join(m.evidence_line() for m in matches)
+    return (
+        "REAL COMPANY CASES (YC directory; outcomes are factual status, not causes):\n"
+        f"{lines}\n"
+        "Cite a case as [id] whenever a claim rests on it. Do not state why a company "
+        "shut down unless the case text says so; say 'shut down, cause not recorded'."
+    )
+
+
+_engine: CaseEngine | None = None
+_engine_lock = Lock()
+
+
+@lru_cache(maxsize=64)
+def _cached_lookalikes(brief_text: str, k: int, min_dead: int, min_similarity: float) -> tuple[CaseMatch, ...]:
+    global _engine
+    if _engine is None:
+        with _engine_lock:
+            if _engine is None:
+                _engine = CaseEngine()
+    return tuple(_engine.find_lookalikes(brief_text, k=k, min_dead=min_dead, min_similarity=min_similarity))
+
+
+def find_lookalikes(
+    brief_text: str, k: int = 8, min_dead: int = 2, min_similarity: float = MIN_SIMILARITY
+) -> list[CaseMatch]:
+    """Cached: the pipeline asks for the same brief in several stages."""
+    return list(_cached_lookalikes(brief_text.strip(), k, min_dead, min_similarity))

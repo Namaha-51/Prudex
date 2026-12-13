@@ -43,6 +43,11 @@ function createStructuredBrief(fields: SimulationFields) {
   return JSON.stringify({ business_simulation: { concept: fields.concept.trim(), target_user: fields.targetUser.trim(), core_problem: fields.coreProblem.trim(), expected_price_point: fields.expectedPricePoint.trim(), acquisition_channel: fields.acquisitionChannel.trim() } });
 }
 
+function personaContext(persona: MarketPersona): Record<string, string> {
+  const keys = ['personality_type', 'personality_trait', 'segment', 'situation', 'current_workaround', 'current_spend', 'top_issue', 'would_win_me', 'deal_breaker', 'city'] as const;
+  return Object.fromEntries(keys.map((key) => [key, persona[key] ?? '']).filter(([, value]) => value));
+}
+
 function suggestedSteps(node: GraphData['nodes'][number]) {
   return node.suggested_solution
     .split(/\r?\n/)
@@ -118,7 +123,7 @@ export default function Home() {
   const openMarketPersona = (persona: MarketPersona) => {
     if (!graphData) return;
     const matchedNode = graphData.nodes.find((node) => node.persona_name === persona.name || node.persona_profiles.includes(persona.name));
-    const personaIsSceptical = persona.sentiment === 'CYNICAL' || persona.sentiment === 'SKEPTICAL';
+    const personaIsSceptical = persona.sentiment === 'CYNICAL' || persona.sentiment === 'SKEPTICAL' || persona.sentiment === 'NEGATIVE';
     const personaNode: GraphData['nodes'][number] = matchedNode
       ? {
         ...matchedNode,
@@ -130,13 +135,14 @@ export default function Home() {
         detailed_analysis: persona.verdict,
         first_person_sentiment: persona.verdict,
         source_tag: persona.source,
+        persona_context: personaContext(persona),
       }
       : {
         id: `market_persona_${persona.id}`,
         node_title: 'Persona Market Perspective', label: 'Persona Market Perspective', node_verdict: 'Persona Market Perspective',
         type: 'customer_insight', node_type: 'icp', sentiment_type: personaIsSceptical ? 'red' : 'green', node_status: 'GREY',
         problem_statement: persona.verdict, summary: persona.verdict, metric: persona.market_importance, detailed_analysis: persona.verdict,
-        persona_name: persona.name, persona_type: persona.designation, persona_profiles: [persona.name], first_person_sentiment: persona.verdict,
+        persona_name: persona.name, persona_type: persona.designation, persona_profiles: [persona.name], first_person_sentiment: persona.verdict, persona_context: personaContext(persona),
         suggested_solution: '1. Ask this persona to name their current alternative.\n2. Show the narrowest proposed outcome in their actual workflow.\n3. Keep the positioning only if they describe a concrete switch trigger.', source_tag: persona.source, level: 3,
       };
     setSelectedNode(personaNode); setPersonaChatActive(true); setShowMarketChat(false); setChatMessages([]); setChatInput(''); setRightPanelOpen(true);

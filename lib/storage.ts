@@ -9,6 +9,18 @@ localforage.config({
 });
 
 export interface GraphData {
+  domain_physics: {
+    domain: 'QUICK_COMMERCE' | 'B2B_SAAS' | 'MARKETPLACE' | 'HARDWARE_CAPEX' | 'DEEPTECH' | 'CONSUMER_SOCIAL' | 'HYPERLOCAL_LOGISTICS' | 'D2C_BRAND' | 'FINTECH' | 'HEALTHTECH' | 'EDTECH' | 'GENERAL_BUSINESS';
+    customer_mode: 'B2B' | 'B2C' | 'MULTI_SIDED';
+    business_model: string;
+    unit_economic_law: string;
+    primary_constraint: string;
+    friction_lenses: string[];
+    metric_lenses: string[];
+    competitor_lenses: string[];
+    forbidden_mechanics: string[];
+    classification_rationale: string;
+  };
   nodes: Array<{
     id: string;
     node_title: string;
@@ -25,6 +37,7 @@ export interface GraphData {
     persona_name?: string;
     persona_type?: string;
     persona_profiles: string[];
+    persona_context?: Record<string, string>;
     persona_icon?: string;
     first_person_sentiment?: string;
     suggested_solution: string;
@@ -80,13 +93,24 @@ export interface GraphData {
       designation: string;
       market_importance: string;
       verdict: string;
-      sentiment: 'POSITIVE' | 'CYNICAL' | 'SKEPTICAL' | 'NEUTRAL';
+      sentiment: 'POSITIVE' | 'CYNICAL' | 'SKEPTICAL' | 'NEGATIVE' | 'NEUTRAL';
       purchasing_power_tier: 'VALUE_CONSTRAINED' | 'MASS_MARKET' | 'ASPIRATIONAL' | 'AFFLUENT' | 'ENTERPRISE_BUDGET';
       segment_type: 'CONSUMER' | 'B2B';
       city: string;
       state_or_region: string;
       verdict_structure_id: string;
       source: string;
+      segment?: string;
+      situation?: string;
+      current_workaround?: string;
+      current_spend?: string;
+      switching_trigger?: string;
+      deal_breaker?: string;
+      evidence_basis?: string;
+      personality_type?: string;
+      personality_trait?: string;
+      top_issue?: string;
+      would_win_me?: string;
     }>;
     consumer_responses: Array<{ persona: string; response: string; source: string }>;
     reddit_insights: Array<{ thread: string; insight: string; source: string }>;
@@ -98,6 +122,7 @@ export interface GraphData {
       market: 'INDIA';
       alternative_type: 'INDIAN_STARTUP' | 'LOCAL_WORKFLOW' | 'UNORGANISED_ALTERNATIVE' | 'GLOBAL_INCUMBENT';
       competitive_pressure: string;
+      current_signal?: string;
       recent_product_or_market_move: string;
       india_relevance: string;
       evidence_status: 'SOURCE_LINKED' | 'HYPOTHESIS';
@@ -112,7 +137,10 @@ export interface GraphData {
       claim_or_research_angle: string;
       evidence_status: 'SOURCE_LINKED' | 'HYPOTHESIS';
     }>;
+    incumbent_strength: number;
+    category_density: number;
     saturation_index: number;
+    saturation_formula: string;
     standout_wedge: string;
     foresight_timeline: {
       months_down_the_line: string;

@@ -1,0 +1,44 @@
+[
+  {
+    "id": "mom_test_problem_signal",
+    "source": "The Mom Test",
+    "category": "Desirability",
+    "rule": "Prioritise evidence of an existing painful behaviour over compliments about a proposed solution.",
+    "fix_application": "Anchor the product story in one repeated founder decision bottleneck and show the resulting decision map before describing AI capabilities."
+  },
+  {
+    "id": "jobs_to_be_done_progress",
+    "source": "Jobs to Be Done",
+    "category": "Desirability",
+    "rule": "Customers hire a product to make progress in a specific situation, not to acquire a feature list.",
+    "fix_application": "Position the map as the fastest route from scattered startup evidence to a shareable investor or launch decision, rather than as another whiteboard."
+  },
+  {
+    "id": "yc_pricing_value_anchor",
+    "source": "Y Combinator Pricing Guidance",
+    "category": "Viability",
+    "rule": "Price around the value created for a narrow customer, not around the internal cost of the product.",
+    "fix_application": "Frame the subscription as a funding-readiness or decision-speed asset with investor-ready exports, not as a monthly fee for drawing maps."
+  },
+  {
+    "id": "value_based_switching_cost",
+    "source": "Value-Based Pricing Principle",
+    "category": "Viability",
+    "rule": "A buyer must see a gain that clearly exceeds both the price and the hassle of abandoning an existing alternative.",
+    "fix_application": "Make importing a free-board workflow effortless, then surface a decision risk or opportunity that the existing board cannot identify."
+  },
+  {
+    "id": "crossing_chasm_whole_product",
+    "source": "Crossing the Chasm",
+    "category": "Feasibility",
+    "rule": "An early market adopts a whole solution with clear proof, onboarding, and a believable path to the desired outcome.",
+    "fix_application": "Package an instant default map, transparent assumptions, and a concise shareable output as the complete first-session experience."
+  },
+  {
+    "id": "gatekeeper_buyer_separation",
+    "source": "B2B Buying Committee Principle",
+    "category": "Feasibility",
+    "rule": "The person who can introduce a product is often different from the person who can approve and pay for it.",
+    "fix_application": "Use college incubators for credibility and discovery, while directing conversion toward founder communities and operators with software-budget authority."
+  }
+]

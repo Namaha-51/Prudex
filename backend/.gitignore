@@ -1,0 +1,9 @@
+venv/
+.venv/
+__pycache__/
+*.pyc
+.prudex_chroma/
+*.log
+.env
+.env.*
+*.bak*
