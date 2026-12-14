@@ -479,7 +479,7 @@ class CompetitorForesight(BaseModel):
     saturation_formula: str
     standout_wedge: str
     foresight_timeline: ForesightTimeline
-    # Closest real companies (YC directory) with factual outcomes and links.
+    # Closest real companies (YC startups + Wikidata businesses) with factual outcomes and links.
     real_cases: list[dict] = Field(default_factory=list)
 
     @model_validator(mode="after")
@@ -3349,7 +3349,7 @@ Produce exactly this object shape:
   "status": "warning" | "watch" | "active",
   "headline": "One direct, industry-specific sentence about the selected node.",
   "events": [
-    {{"code": "SYS_WARN", "severity": "warning", "source": "YC directory [yc_id] or Prudex inference", "message": "A concrete market or execution warning tied to this node."}},
+    {{"code": "SYS_WARN", "severity": "warning", "source": "Real company case [case id] or Prudex inference", "message": "A concrete market or execution warning tied to this node."}},
     {{"code": "BUYER_SIGNAL", "severity": "watch", "source": "Simulated persona", "message": "A precise buyer reaction or channel condition."}}
   ]
 }}
@@ -3360,7 +3360,7 @@ Rules:
 - Treat the real company cases as precedent, not proof of causes. NEVER invent a competitor, funding round, statistic, failure count, or claim such as "three startups failed" unless it is explicitly supplied above.
 - Mark unverified concerns as a warning, watch, or condition; do not present speculation as market fact.
 - The selected persona's communication tone must influence the buyer signal, but write telemetry—not a long quote.
-- Every event MUST include a source: "YC directory [id]" when it rests on a supplied case, "Simulated persona" for buyer reactions, otherwise "Prudex inference". Never cite Reddit, Google, news, or a book: no such data was retrieved.
+- Every event MUST include a source: "Real company case [id]" (the supplied id, e.g. yc_123 or wd_Q123) when it rests on a supplied case, "Simulated persona" for buyer reactions, otherwise "Prudex inference". Never cite Reddit, Google, news, or a book: no such data was retrieved.
 - Ban the generic phrases "Runway Trade-off", "AI Wrapper", "Free Board Loyalty", and "Drop-off".
 """
 
@@ -3609,7 +3609,8 @@ DOMAIN_KEYWORDS: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("FINTECH", ("fintech", "upi", "payment", "lending", "credit", "ledger", "invoice", "wallet", "insurance")),
     ("HEALTHTECH", ("healthtech", "health tech", "clinic", "patient", "doctor", "pharmacy", "medical")),
     ("EDTECH", ("edtech", "ed tech", "education", "learning", "tuition", "classroom", "student")),
-    ("D2C_BRAND", ("d2c", "direct to consumer", "consumer brand", "skincare", "fashion brand", "beauty brand")),
+    ("D2C_BRAND", ("d2c", "direct to consumer", "consumer brand", "skincare", "fashion brand", "beauty brand",
+                   "packaged", "dairy", "fmcg", "food brand", "paneer", "snack brand")),
     ("CONSUMER_SOCIAL", ("social network", "community app", "creator network", "social app", "feed", "friends", "consumer app", "gen z", "young professionals")),
     ("B2B_SAAS", ("saas", "b2b software", "enterprise software", "workflow software", "api platform", "software", "procurement", "approval workflow", "dashboard", "subscription software",
                     "bookkeeping", "accounting", "reconciliation", "tally", "erp", "crm", "per month", "smes", "automation")),
@@ -3954,13 +3955,20 @@ PANEL_SURNAMES = (
 )
 CITY_ALIASES = {"bangalore": "Bengaluru", "gurgaon": "Delhi NCR", "gurugram": "Delhi NCR", "noida": "Delhi NCR",
                 "delhi": "Delhi NCR", "bombay": "Mumbai", "vizag": "Visakhapatnam"}
+# Cities recognised in a brief beyond ICP_MARKETS (kept separate so the legacy ICP pool is unchanged).
+EXTRA_BRIEF_CITIES = (
+    ("Nashik", "Maharashtra"), ("Ahmedabad", "Gujarat"), ("Chennai", "Tamil Nadu"), ("Kolkata", "West Bengal"),
+    ("Vadodara", "Gujarat"), ("Rajkot", "Gujarat"), ("Ludhiana", "Punjab"), ("Bhopal", "Madhya Pradesh"),
+    ("Kanpur", "Uttar Pradesh"), ("Varanasi", "Uttar Pradesh"), ("Madurai", "Tamil Nadu"), ("Aurangabad", "Maharashtra"),
+    ("Dehradun", "Uttarakhand"), ("Raipur", "Chhattisgarh"), ("Thiruvananthapuram", "Kerala"), ("Mangaluru", "Karnataka"),
+)
 PANEL_SOURCE = "Simulated buyer (segment from the brief x personality type). Assumption until verified in real interviews."
 
 
 def brief_markets(brief: StructuredBusinessInput) -> list[tuple[str, str]]:
     """Cities named in the brief; personas stay there instead of touring India."""
     text = " ".join(brief.model_dump().values()).lower()
-    regions = dict(ICP_MARKETS)
+    regions = {**dict(ICP_MARKETS), **dict(EXTRA_BRIEF_CITIES)}
     found: list[str] = []
     for city in regions:
         if city.lower() in text and city not in found:
@@ -4007,7 +4015,7 @@ def normalise_segments(value: object, brief: StructuredBusinessInput, physics: D
         if len(label) < 4 or len(workaround) < 8 or len(deal_breaker) < 8 or label.lower() in labels:
             continue
         basis = clean_text(item.get("basis"), 200)
-        cited = set(re.findall(r"yc_\d+", basis))
+        cited = set(re.findall(r"yc_\d+|wd_Q\d+", basis))
         if cited - case_ids:  # a citation to a case we never supplied is invented
             basis = "assumption"
         tier = clean_text(item.get("purchasing_power_tier"), 30).upper()
@@ -4050,7 +4058,7 @@ DOMAIN PHYSICS:
 
 Return {{"segments":[{{"label":"2-6 word segment name","decision_role":"primary buyer|daily user|budget holder|early adopter|influencer|blocker","situation":"when and how the problem shows up for them","current_workaround":"what they use or do today instead (a named product, a person, a manual habit, or nothing)","current_spend":"what that workaround costs them in money or time, or 'unknown'","switching_trigger":"the concrete event that would make them switch","deal_breaker":"the specific condition that makes them say no","purchasing_power_tier":"VALUE_CONSTRAINED|MASS_MARKET|ASPIRATIONAL|AFFLUENT|ENTERPRISE_BUDGET","basis":"'brief', a case id like [yc_123] whose customers match this segment, or 'assumption'"}}]}}
 Rules: every segment must be a slice of the stated target user, not a different market.{" This is a consumer product: every segment is individuals or households, never businesses, enterprises, or corporate buyers." if physics.customer_mode == "B2C" else ""} State money in Indian rupees (INR), never dollars. Do not invent statistics, survey results, or market sizes. If you do not know what something costs, say 'unknown'. Mark basis 'assumption' unless the brief or a supplied case supports it."""
-    result = stage_model_json("stage-1a-segments", prompt, num_predict=1400, temperature=0.3) or {}
+    result = stage_model_json("stage-1a-segments", prompt, num_predict=1400, temperature=0.3, read_timeout=240) or {}
     return normalise_segments(result.get("segments"), brief, physics, {case.id for case in cases})
 
 
@@ -4533,17 +4541,17 @@ def case_strength(case: CaseMatch) -> int:
 
 
 def strip_unknown_case_ids(text: str, valid_ids: set[str]) -> tuple[str, list[str]]:
-    """Drop [yc_N] citations the model invented; return the text and the real ids cited."""
+    """Drop [yc_N] / [wd_QN] citations the model invented; return the text and the real ids cited."""
     cited: list[str] = []
     def keep(match: re.Match) -> str:
-        # llama3.1 often shortens [yc_1266] to [1266]; restore the canonical form.
-        case_id = f"yc_{match.group(1)}"
+        # llama3.1 often shortens [yc_1266] to [1266] or [wd_Q123] to [Q123]; restore the canonical form.
+        case_id = f"wd_Q{match.group(1)}" if match.group(1) else f"yc_{match.group(2)}"
         if case_id in valid_ids:
             if case_id not in cited:
                 cited.append(case_id)
             return f"[{case_id}]"
         return ""
-    cleaned = re.sub(r"\[(?:yc[_ ]?)?(\d+)\]", keep, text, flags=re.IGNORECASE)
+    cleaned = re.sub(r"\[(?:(?:wd[_ ]?)?Q(\d+)|(?:yc[_ ]?)?(\d+))\]", keep, text, flags=re.IGNORECASE)
     return re.sub(r"\s+([,.;:])", r"\1", " ".join(cleaned.split())), cited
 
 
@@ -4556,11 +4564,11 @@ def real_case_precedents(competitor_foresight: dict, limit: int = 6) -> list[dic
         notes.append({
             "thread": f"{case['name']}{year}: {case['outcome']}",
             "insight": clean_text(f"{case.get('one_liner') or ''}. {case.get('description') or ''}", 400),
-            "source": f"YC directory [{case['id']}] {case.get('source_url') or ''}".strip(),
+            "source": f"{case.get('source') or 'YC directory'} [{case['id']}] {case.get('source_url') or ''}".strip(),
         })
     padding = (
-        ("No close real-company precedent", "The YC corpus has no close analog for this idea. Treat demand as untested until real buyers confirm it."),
-        ("Check non-YC players", "Search for local and non-YC companies doing this before assuming the space is empty."),
+        ("No close real-company precedent", "The company corpus (YC startups and Wikidata businesses) has no close analog for this idea. Treat demand as untested until real buyers confirm it."),
+        ("Check uncovered players", "Search for local and unlisted companies doing this before assuming the space is empty."),
         ("Price is unvalidated", "No precedent anchors the stated price. Test willingness to pay with real buyers before building."),
     )
     for thread, insight in padding[: max(0, 3 - len(notes))]:
@@ -4867,7 +4875,8 @@ FIXED RED FRICTIONS:
 {GRAPH_SOLUTION_FEW_SHOT}
 
 Return {{"frictions":[{{"id":"fixed id","problem_statement":"specific domain-grounded reality","detailed_analysis":"why it kills adoption or margin under the stated economic laws","suggested_solution":["first domain-specific operational sentence","second structurally distinct operational sentence","third structurally distinct operational sentence"]}}]}}. Every `suggested_solution` MUST be a JSON array of exactly 3 complete sentences. Across each three-sentence array, cover a concrete operating mechanism, a numeric guardrail or sampling window, an accountable owner or control, and the exact failure prevented; distribute those details naturally rather than forcing the same grammar into every sentence. Never use 'Observe the live', 'with one ICP', 'Run a paid or operational test', 'Stop expansion if', 'Contain the [node] incident that inflates', 'Map the [node] trigger, owner', 'explicit release gate', 'synergy', 'digital transformation', or 'seamless experience'. Do not write fill-in-the-blank sentence structures.{repair_turn}"""
-    enrichment = stage_model_json("stage-3-friction", prompt, num_predict=1800, temperature=0.36) or {}
+    # Long generation (6 frictions x 3 sentences); 120s cut it off mid-answer on a laptop GPU.
+    enrichment = stage_model_json("stage-3-friction", prompt, num_predict=1800, temperature=0.36, read_timeout=300) or {}
     # Validate each friction on its own: one weak entry falls back to the domain
     # template instead of discarding all six and forcing a full-pipeline retry.
     raw_enrichments: list[dict] = []
@@ -4926,7 +4935,7 @@ Return {{"frictions":[{{"id":"fixed id","problem_statement":"specific domain-gro
             "suggested_solution": candidate_solution,
             # Used to be a book name chosen by graph level. Now says where the claim came from.
             "source_tag": (
-                f"YC directory [{', '.join(cited)}]" if cited
+                f"Real company cases [{', '.join(cited)}]" if cited
                 else "Simulated persona + Prudex inference" if persona
                 else f"Prudex {physics.domain.replace('_', ' ').lower()} template"
             ),
@@ -5204,7 +5213,7 @@ RED FRICTIONS: {', '.join(red_titles)}
 Return exactly this JSON shape (these keys only; strings are plain text, not objects):
 {{"investment_thesis":"2-3 sentences","zero_to_one_moves":[{{"sequence":1,"methodology":"ZERO_TO_ONE","action":"...","operating_detail":"...","success_signal":"...","failure_trigger":"..."}}],"shoe_dog_execution":[{{"sequence":5,"methodology":"SHOE_DOG","action":"...","operating_detail":"...","success_signal":"...","failure_trigger":"..."}}],"metrics":[{{"metric":"name","test_boundary":"threshold with a number","cadence":"weekly","owner":"role","why_it_matters":"one sentence"}}],"first_30_days":["Days 1-3: ..."],"failure_conditions":["..."],"capital_discipline":"one sentence","core_kpis":["..."],"hard_data_metrics":["..."],"tactical_execution":["Owner: ..."],"mvp_definition":"one sentence","north_star_metric":"metric — threshold","cheat_sheet_notes":["..."]}}
 Counts: zero_to_one_moves 4-6 (sequence 1-6); shoe_dog_execution 4-6 (sequence 5-12); metrics 8-12; first_30_days 6-10; failure_conditions 4-8; core_kpis exactly 6; hard_data_metrics exactly 6; tactical_execution exactly 6; cheat_sheet_notes up to 6. Every `metrics[].test_boundary`, `core_kpis`, and `hard_data_metrics` entry MUST contain an explicit numeral, unit, percentage, currency amount, sample size, or time horizon. Use estimated founder test thresholds grounded in the classified domain: e.g. TCO payback < 14 months, battery degradation < 15% over 3 years, CAC payback < 6 months. Choose metrics strictly from the domain physics: SaaS requires churn and CAC payback; marketplace requires liquidity and supply; hardware requires BOM, yield, and supply chain; quick commerce requires picker throughput, rider utilisation, shrinkage, and contribution per order; consumer social requires retention and DAU/MAU. Reuse a real metric only where it genuinely connects two decisions; never use a generic sentence shell or placeholder language. Label all numbers as founder test thresholds, not market facts.{repair_turn}"""
-    result = stage_model_json("stage-4-playbook", prompt, num_predict=3200, temperature=0.3)
+    result = stage_model_json("stage-4-playbook", prompt, num_predict=3200, temperature=0.3, read_timeout=300)
     fallback = domain_playbook_fallback(physics)
     if not isinstance(result, dict):
         return fallback
