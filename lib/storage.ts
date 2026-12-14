@@ -20,6 +20,8 @@ export interface GraphData {
     competitor_lenses: string[];
     forbidden_mechanics: string[];
     classification_rationale: string;
+    sector?: string;
+    sector_label?: string;
   };
   nodes: Array<{
     id: string;
@@ -128,6 +130,10 @@ export interface GraphData {
       evidence_status: 'SOURCE_LINKED' | 'HYPOTHESIS';
       evidence_source: string;
       evidence_url: string;
+      tier?: CompetitorTier | '';
+      strength?: number | null;
+      what_it_does?: string;
+      matched_to_brief?: boolean;
     }>;
     market_grounding: Array<{
       id: string;
@@ -141,6 +147,13 @@ export interface GraphData {
     category_density: number;
     saturation_index: number;
     saturation_formula: string;
+    confidence?: number;
+    evidence_level?: 'low' | 'medium' | 'high';
+    evidence_note?: string;
+    sector?: string;
+    sector_label?: string;
+    durability?: { score: number; note: string };
+    timeline_plain?: { year_1: string; year_5: string; year_10_plus: string };
     standout_wedge: string;
     foresight_timeline: {
       months_down_the_line: string;
@@ -148,8 +161,11 @@ export interface GraphData {
       decades_down_the_line: string;
     };
   };
+  warnings?: string[];
   prompt?: string;
 }
+
+export type CompetitorTier = 'MNC_INCUMBENT' | 'TRADITIONAL_BUSINESS' | 'LOCAL_HABIT' | 'STARTUP';
 
 export const saveSessionGraph = async (data: GraphData): Promise<void> => {
   await localforage.setItem('active_graph', data);

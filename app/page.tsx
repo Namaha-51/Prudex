@@ -7,7 +7,7 @@ import { nukeSession, saveSessionGraph, type GraphData } from '@/lib/storage';
 import AnimatedGridPattern from '@/components/AnimatedGridPattern';
 import LandingPage from '@/components/LandingPage';
 import MappingLoader from '@/components/MappingLoader';
-import SimulationForm, { type SimulationFields } from '@/components/SimulationForm';
+import SimulationForm, { type Clarification, type SimulationFields } from '@/components/SimulationForm';
 import InvestorDeckModal from '@/components/InvestorDeckModal';
 import TopNav from '@/components/TopNav';
 import MarketOracleChat from '@/components/MarketOracleChat';
@@ -94,6 +94,7 @@ export default function Home() {
   const [view, setView] = useState<AppView>('landing');
   const [fields, setFields] = useState<SimulationFields>(EMPTY_FIELDS);
   const [requestError, setRequestError] = useState<string | null>(null);
+  const [clarification, setClarification] = useState<Clarification | null>(null);
   const [graphData, setGraphData] = useState<GraphData | null>(null);
   const [selectedNode, setSelectedNode] = useState<GraphData['nodes'][number] | null>(null);
   const [analysisContext, setAnalysisContext] = useState('');
@@ -106,13 +107,16 @@ export default function Home() {
   const [leftPanelOpen, setLeftPanelOpen] = useState(true);
   const [rightPanelOpen, setRightPanelOpen] = useState(true);
 
-  const openForm = () => { setRequestError(null); setSelectedNode(null); setPersonaChatActive(false); setShowMarketChat(false); setView('questionnaire'); };
-  const generateGraph = async (input: SimulationFields) => {
-    const structuredBrief = createStructuredBrief(input); setFields(input); setRequestError(null); setView('loading');
+  const openForm = () => { setRequestError(null); setClarification(null); setSelectedNode(null); setPersonaChatActive(false); setShowMarketChat(false); setView('questionnaire'); };
+  const generateGraph = async (input: SimulationFields, domainChoice?: string) => {
+    const structuredBrief = createStructuredBrief(input); setFields(input); setRequestError(null); setClarification(null); setView('loading');
     try {
-      const response = await fetch('http://localhost:8000/api/generate-graph', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ prompt: structuredBrief }) });
+      const response = await fetch('http://localhost:8000/api/generate-graph', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ prompt: structuredBrief, ...(domainChoice ? { domain_choice: domainChoice } : {}) }) });
       if (!response.ok) { const body = await response.json().catch(() => null); throw new Error(typeof body?.detail === 'string' ? body.detail : `The local API returned ${response.status}.`); }
-      const generated: GraphData = await response.json(); const graphWithPrompt = { ...generated, prompt: structuredBrief };
+      const body = await response.json();
+      // Low confidence in the domain: the backend asks a fixed question instead of guessing.
+      if (body?.needs_input) { setClarification(body as Clarification); setView('questionnaire'); return; }
+      const generated: GraphData = body; const graphWithPrompt = { ...generated, prompt: structuredBrief };
       await saveSessionGraph(graphWithPrompt); setGraphData(graphWithPrompt); setAnalysisContext(structuredBrief); setChatMessages([]); setView('graph');
     } catch (error) { setRequestError(error instanceof Error ? error.message : 'Prudex could not generate a map. Confirm the local API is running and retry.'); setView('questionnaire'); }
   };
@@ -169,11 +173,11 @@ export default function Home() {
     <AnimatedGridPattern />
     {(view === 'landing' || view === 'questionnaire') && <nav className="relative z-20 flex h-[76px] items-center justify-between border-b border-[#E5E7EB] bg-white/80 px-5 backdrop-blur-xl sm:px-10"><button type="button" onClick={() => setView('landing')} className="flex items-center gap-2.5 text-left"><LogoMark /><span className="text-lg font-semibold tracking-[-0.04em] text-black">Prudex</span></button><button type="button" onClick={openForm} className="inline-flex items-center gap-2 rounded-xl bg-black px-3.5 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-[#111827]">Start mapping <ArrowRight size={14} /></button></nav>}
     {view === 'landing' && <LandingPage onStart={openForm} />}
-    {view === 'questionnaire' && <SimulationForm fields={fields} error={requestError} onBack={() => setView('landing')} onChange={setFields} onSubmit={generateGraph} />}
+    {view === 'questionnaire' && <SimulationForm fields={fields} error={requestError} clarification={clarification} onChoose={(domain) => generateGraph(fields, domain)} onBack={() => setView('landing')} onChange={(next) => { setFields(next); setClarification(null); }} onSubmit={(input) => generateGraph(input)} />}
     {view === 'loading' && <MappingLoader />}
     {view === 'graph' && graphData && <section className="fixed inset-0 z-30 flex overflow-hidden bg-white">
       <LeftPanel data={graphData.market_sentiment} open={leftPanelOpen} onToggle={() => setLeftPanelOpen((open) => !open)} onPersonaClick={openMarketPersona} />
-      <div className="relative min-w-0 flex-1 overflow-hidden"><GraphCanvas data={graphData} selectedNodeId={selectedNode?.id} onNodeClick={selectNode} /><TopNav signalCount={graphData.nodes.length} onExport={() => setInvestorDeckOpen(true)} /></div>
+      <div className="relative min-w-0 flex-1 overflow-hidden"><GraphCanvas data={graphData} selectedNodeId={selectedNode?.id} onNodeClick={selectNode} />{graphData.warnings && graphData.warnings.length > 0 && <div role="alert" className="absolute left-1/2 top-20 z-40 w-[min(720px,calc(100%-2rem))] -translate-x-1/2 space-y-1 rounded-xl border border-amber-300 bg-amber-50 px-4 py-2.5 text-xs leading-5 text-amber-900 shadow-sm">{graphData.warnings.map((warning) => <p key={warning}>{warning}</p>)}</div>}<TopNav signalCount={graphData.nodes.length} onExport={() => setInvestorDeckOpen(true)} /></div>
       <RightPanel open={rightPanelOpen} signalCount={graphData.nodes.length} onToggle={() => setRightPanelOpen((open) => !open)} actions={<><button type="button" onClick={openForm} className="rounded-lg border border-[#E5E7EB] bg-white px-2.5 py-2 text-xs font-bold text-zinc-700 transition hover:border-zinc-400 hover:text-black">New</button><button type="button" onClick={endSession} aria-label="End session" className="grid h-8 w-8 place-items-center rounded-lg border border-[#E5E7EB] bg-white text-zinc-500 transition hover:border-red-400 hover:text-red-700"><Trash2 size={14} /></button></>}>
         {showMarketChat ? <MarketOracleChat graph={graphData} idea={analysisContext} /> : selectedNode ? <NodeDrawer node={selectedNode} messages={chatMessages} chatInput={chatInput} chatLoading={chatLoading} personaChatActive={personaChatActive} onClose={() => { setSelectedNode(null); setPersonaChatActive(false); }} onChange={setChatInput} onSend={sendMessage} onAddToFlowchart={addChatInsight} /> : <div className="grid flex-1 place-items-center px-8 text-center"><div><Network size={28} className="mx-auto text-zinc-400" /><h2 className="mt-4 text-base font-semibold text-black">Select a node to inspect</h2><p className="mt-2 text-sm leading-6 text-zinc-500">This panel stays clear until you open a specific box in the map.</p></div></div>}
       </RightPanel>

@@ -1,4 +1,5 @@
 from fastapi import FastAPI, HTTPException
+from fastapi.responses import JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field, ValidationError, ValidationInfo, model_validator
 import json
@@ -12,6 +13,17 @@ from typing import Literal
 from uuid import uuid4
 
 from case_engine import CaseMatch, evidence_packet, find_lookalikes
+from competitor_pool import HABIT as TIER_HABIT, MNC as TIER_MNC, SECTOR_META, STARTUP as TIER_STARTUP, TIERS as COMPETITOR_TIERS, TRAD as TIER_TRAD
+import domain_intent
+from market_scoring import (
+    TIER_LABELS,
+    brief_quality,
+    TRADITIONAL_SECTORS,
+    detect_sector,
+    india_warning,
+    market_read,
+    unclear_idea,
+)
 from rag_engine import (
     RAGUnavailableError,
     RelevantContext,
@@ -116,6 +128,16 @@ Notice how the examples above do NOT use repetitive structures like "At audit ma
 The examples provided above are for a Logistics company. DO NOT copy the logistics context. Your generated solutions MUST strictly obey the physical laws and metrics of the current classified domain (e.g., use "Billable Hours" and "Compliance" for Legal SaaS, not "Driver Idle Time"). Focus ONLY on matching the structural diversity of the examples."""
 class GraphRequest(BaseModel):
     prompt: str
+    # The user's answer to a clarifying question: one of the 12 domains.
+    domain_choice: str | None = None
+
+
+class ClarificationNeeded(Exception):
+    """Raised when the domain pick is not confident enough to build a board."""
+
+    def __init__(self, payload: dict) -> None:
+        super().__init__(payload.get("question", "clarification needed"))
+        self.payload = payload
 
 
 class StructuredBusinessInput(BaseModel):
@@ -423,6 +445,12 @@ class CompetitorProfile(BaseModel):
     evidence_status: Literal["SOURCE_LINKED", "HYPOTHESIS"]
     evidence_source: str
     evidence_url: str = ""
+    # Four-tier competitor view (competitor_pool.py): MNC_INCUMBENT,
+    # TRADITIONAL_BUSINESS, LOCAL_HABIT or STARTUP. Empty on older payloads.
+    tier: str = ""
+    strength: int | None = None
+    what_it_does: str = ""
+    matched_to_brief: bool = False
 
     @model_validator(mode="after")
     def reject_competitor_templates(self) -> "CompetitorProfile":
@@ -471,7 +499,7 @@ class ForesightTimeline(BaseModel):
 class CompetitorForesight(BaseModel):
     """The standalone, deliberately blunt competitive outlook for the board."""
 
-    named_competitors: list[CompetitorProfile] = Field(min_length=3, max_length=8)
+    named_competitors: list[CompetitorProfile] = Field(min_length=3, max_length=12)
     market_grounding: list[IndiaMarketGrounding] = Field(min_length=3, max_length=8)
     incumbent_strength: int = Field(ge=0, le=100)
     category_density: int = Field(ge=0, le=100)
@@ -481,6 +509,18 @@ class CompetitorForesight(BaseModel):
     foresight_timeline: ForesightTimeline
     # Closest real companies (YC directory) with factual outcomes and links.
     real_cases: list[dict] = Field(default_factory=list)
+    # How much to trust the scores above, computed from this brief's evidence
+    # (market_scoring.compute_scores). Unknown evidence defaults to low.
+    confidence: int = Field(default=20, ge=0, le=100)
+    evidence_level: Literal["low", "medium", "high"] = "low"
+    evidence_note: str = "Scores were not computed from brief evidence; treat them as a rough guess."
+    evidence_counts: dict = Field(default_factory=dict)
+    sector: str = ""
+    sector_label: str = ""
+    # Durability read: {"score": int, "note": str}.
+    durability: dict = Field(default_factory=dict)
+    # Plain timeline: {"year_1": str, "year_5": str, "year_10_plus": str}.
+    timeline_plain: dict = Field(default_factory=dict)
 
     @model_validator(mode="after")
     def enforce_india_grounding(self) -> "CompetitorForesight":
@@ -525,6 +565,9 @@ class DomainPhysics(BaseModel):
     competitor_lenses: list[str] = Field(min_length=2, max_length=5)
     forbidden_mechanics: list[str] = Field(min_length=2, max_length=5)
     classification_rationale: str
+    # competitor_pool sector (e.g. AGRI_DAIRY) behind the domain, if any.
+    sector: str = ""
+    sector_label: str = ""
 
 
 class WarRoomPayload(BaseModel):
@@ -534,6 +577,8 @@ class WarRoomPayload(BaseModel):
     board_summary: FounderPlaybook
     market_sentiment: MarketSentiment
     competitor_foresight: CompetitorForesight
+    # Plain notices shown as a banner (e.g. the India-only warning).
+    warnings: list[str] = Field(default_factory=list)
 
     @model_validator(mode="after")
     def enforce_cross_node_physics(self) -> "WarRoomPayload":
@@ -1726,7 +1771,10 @@ def default_competitor_foresight(brief: StructuredBusinessInput) -> dict:
         "incumbent_strength": 68,
         "category_density": 62,
         "saturation_index": 65,
-        "saturation_formula": "round((incumbent_strength 68 × 0.5) + (category_density 62 × 0.5)) = 65",
+        "saturation_formula": "round((incumbent_strength 68 × 0.5) + (category_density 62 × 0.5)) = 65 (fixed recovery values, not computed from this brief)",
+        "confidence": 15,
+        "evidence_level": "low",
+        "evidence_note": "These are fixed recovery values because the competitor stage did not run. Do not rely on them.",
         "standout_wedge": (
             "Win a narrowly defined, high-frequency decision where the incumbent workflow "
             "cannot produce a materially faster or more defensible outcome."
@@ -3616,9 +3664,72 @@ DOMAIN_KEYWORDS: tuple[tuple[str, tuple[str, ...]], ...] = (
 )
 
 
-def classify_domain_physics(brief: StructuredBusinessInput) -> DomainPhysics:
-    """STAGE 0: classify with the LLM, then lock it behind deterministic evidence checks."""
+def classify_domain_physics(
+    brief: StructuredBusinessInput,
+    *,
+    domain_choice: str | None = None,
+    intent: dict | None = None,
+    intent_fields: dict | None = None,
+) -> DomainPhysics:
+    """STAGE 0: pick the domain.
+
+    Order of authority: the user's own answer (domain_choice) > the embedding
+    match from domain_intent (confidence = gap between the top two domains) >
+    the older keyword + llama path, kept only as a fallback when embeddings are
+    unavailable. Keywords never veto the embedding pick, and a traditional
+    sector (dairy, food...) stays the buyer's industry instead of replacing it.
+    """
     brief_text = serialise_business_brief(brief)
+    sector, _sector_scores = detect_sector(brief)
+    if domain_choice or intent:
+        if domain_choice:
+            detected = domain_choice
+            rationale = f"The founder chose '{domain_intent.DOMAIN_LABELS[detected]}' when asked which description fits the idea best."
+        else:
+            detected = intent["domain"]
+            rationale = (
+                f"Matched by meaning to '{domain_intent.DOMAIN_LABELS[detected]}' (similarity {intent['top']:.2f}, "
+                f"{intent['gap']:.2f} ahead of '{domain_intent.DOMAIN_LABELS[intent['runner_up']]}')."
+            )
+            if intent["level"] == "medium":
+                # Llama only votes. If it disagrees with a middling pick, ask instead of guessing.
+                vote_prompt = f"""SYSTEM: Return JSON only. Which ONE of these domains best describes what this business builds and sells? Judge the product, not the customer's industry.
+
+BUSINESS BRIEF:
+{brief_text}
+
+DOMAINS: {json.dumps(domain_intent.DOMAIN_LABELS, ensure_ascii=False)}
+
+Return only {{"domain":"one key from DOMAINS"}}."""
+                vote = clean_text((stage_model_json("stage-0-vote", vote_prompt, num_predict=40, temperature=0.0) or {}).get("domain"), 40).upper()
+                if vote in DOMAIN_RULES and vote != detected:
+                    raise ClarificationNeeded(domain_intent.clarifying_question(intent_fields or brief.model_dump(), intent, [detected, vote]))
+                if vote == detected:
+                    rationale += " The local model agreed."
+        rules = dict(DOMAIN_RULES[detected])
+        if sector and SECTOR_META[sector]["domain"] == detected and sector in TRADITIONAL_SECTORS:
+            # A traditional business run by the founder: use the sector's own economics.
+            meta = SECTOR_META[sector]
+            for key in ("customer_mode", "business_model", "unit_economic_law", "primary_constraint", "competitor_lenses"):
+                if meta.get(key):
+                    rules[key] = meta[key]
+        elif sector and sector in TRADITIONAL_SECTORS:
+            rationale += f" Buyer industry: {SECTOR_META[sector]['label'].lower()}."
+        return DomainPhysics(
+            domain=detected,
+            customer_mode=rules["customer_mode"],
+            business_model=rules["business_model"],
+            unit_economic_law=rules["unit_economic_law"],
+            primary_constraint=rules["primary_constraint"],
+            friction_lenses=rules["friction_lenses"],
+            metric_lenses=rules["metric_lenses"],
+            competitor_lenses=rules["competitor_lenses"],
+            forbidden_mechanics=rules["forbidden_mechanics"],
+            classification_rationale=rationale,
+            sector=sector,
+            sector_label=SECTOR_META[sector]["label"] if sector else "",
+        )
+    # --- Fallback: keyword evidence + llama (used only if embeddings are unavailable). ---
     # Not normalise_title_text: that truncates to 160 chars and would hide later fields.
     normalized = " ".join(re.findall(r"[a-z0-9]+", " ".join(brief.model_dump().values()).lower()))
     keyword_scores = {
@@ -3626,7 +3737,18 @@ def classify_domain_physics(brief: StructuredBusinessInput) -> DomainPhysics:
         domain: sum(1 for keyword in keywords if re.search(rf"\b{re.escape(' '.join(re.findall(r'[a-z0-9]+', keyword)))}s?\b", normalized))
         for domain, keywords in DOMAIN_KEYWORDS
     }
+    # Traditional sectors (dairy, food service, retail, manufacturing, building
+    # materials, local services) from competitor_pool.py, so non-startup briefs
+    # are not forced into tech buckets. Each maps to a pipeline domain.
+    sector, sector_scores = detect_sector(brief)
+    sector_domain = SECTOR_META[sector]["domain"] if sector else ""
+    best_tech_score = max(keyword_scores.values())
+    traditional_wins = sector in TRADITIONAL_SECTORS and sector_scores[sector] >= best_tech_score
+    if traditional_wins:
+        keyword_scores[sector_domain] = max(keyword_scores.get(sector_domain, 0), sector_scores[sector])
     heuristic_domain, confidence = max(keyword_scores.items(), key=lambda item: item[1])
+    if traditional_wins:
+        heuristic_domain, confidence = sector_domain, keyword_scores[sector_domain]
     if confidence == 0:
         consumer_signals = {"consumer", "shopper", "student", "household", "family", "individual", "gen", "parent"}
         heuristic_domain = "CONSUMER_SOCIAL" if consumer_signals & set(normalized.split()) else "GENERAL_BUSINESS"
@@ -3637,6 +3759,7 @@ BUSINESS BRIEF:
 
 VALID DOMAINS: {', '.join(DOMAIN_RULES)}
 PYTHON EVIDENCE SCORES (a safety check, not a substitute for reasoning): {json.dumps(keyword_scores, ensure_ascii=False)}
+SECTOR MATCH: {sector or "none"}{" (traditional sector; maps to " + sector_domain + ")" if traditional_wins else ""}
 HEURISTIC FALLBACK: {heuristic_domain}
 
 Return only {{"domain":"one valid domain","classification_rationale":"one or two concrete sentences explaining the governing unit economics and constraint."}}. Do not invent a new domain."""
@@ -3650,7 +3773,13 @@ Return only {{"domain":"one valid domain","classification_rationale":"one or two
         detected = llm_domain
     else:
         detected = heuristic_domain
-    rules = DOMAIN_RULES[detected]
+    rules = dict(DOMAIN_RULES[detected])
+    if traditional_wins and detected == sector_domain:
+        # The sector's own economics replace the generic domain wording.
+        meta = SECTOR_META[sector]
+        for key in ("customer_mode", "business_model", "unit_economic_law", "primary_constraint", "competitor_lenses"):
+            if meta.get(key):
+                rules[key] = meta[key]
     rationale = clean_text(response.get("classification_rationale"), 600) or (
         f"The evidence-gated classifier selected {rules['business_model']} because its economics are governed by {rules['unit_economic_law'].lower()}"
     )
@@ -3665,6 +3794,8 @@ Return only {{"domain":"one valid domain","classification_rationale":"one or two
         competitor_lenses=rules["competitor_lenses"],
         forbidden_mechanics=rules["forbidden_mechanics"],
         classification_rationale=rationale,
+        sector=sector,
+        sector_label=SECTOR_META[sector]["label"] if sector else "",
     )
 
 
@@ -4447,18 +4578,16 @@ def model_competitor_threats(value: object, candidate_names: list[str]) -> dict[
         clean_text(row.get("name"), 100): clean_text(row.get("competitive_pressure"), 700)
         for row in rows if isinstance(row, dict)
     }
-    ordered = [by_name.get(name, "") for name in candidate_names]
-    if (
-        any(
-            len(entry) < 40
-            or len(semantic_atoms(entry)) not in {1, 2}
-            or contains_banned_semantic_template(entry)
-            for entry in ordered
-        )
-        or semantic_template_evasion_detected(ordered)
-    ):
-        return {}
-    return dict(zip(candidate_names, ordered))
+    # Per competitor: keep each valid model line; callers fall back only for the rest.
+    return {
+        name: entry
+        for name in candidate_names
+        if (entry := by_name.get(name, ""))
+        and len(entry) >= 40
+        and len(semantic_atoms(entry)) in {1, 2}
+        and not contains_banned_semantic_template(entry)
+        and not semantic_template_evasion_detected([entry])
+    }
 
 
 def model_competitor_signals(value: object, candidate_names: list[str]) -> dict[str, str]:
@@ -4468,21 +4597,20 @@ def model_competitor_signals(value: object, candidate_names: list[str]) -> dict[
         clean_text(row.get("name"), 100): clean_text(row.get("current_signal"), 420)
         for row in rows if isinstance(row, dict)
     }
-    ordered = [by_name.get(name, "") for name in candidate_names]
     field_verification_verbs = re.compile(
         r"\b(?:ask|audit|call|check|compare|confirm|inspect|interview|measure|review|shadow|test|verify)\b",
         re.IGNORECASE,
     )
-    if any(
-        len(entry.split()) < 6
-        or len(entry.split()) > 42
-        or len(semantic_atoms(entry)) != 1
-        or not field_verification_verbs.search(entry)
-        or contains_banned_semantic_template(entry)
-        for entry in ordered
-    ):
-        return {}
-    return dict(zip(candidate_names, ordered))
+    # Per competitor: keep each valid model line; callers fall back only for the rest.
+    return {
+        name: entry
+        for name in candidate_names
+        if (entry := by_name.get(name, ""))
+        and 6 <= len(entry.split()) <= 42
+        and len(semantic_atoms(entry)) == 1
+        and field_verification_verbs.search(entry)
+        and not contains_banned_semantic_template(entry)
+    }
 
 
 def domain_market_grounding(physics: DomainPhysics) -> list[dict]:
@@ -4608,25 +4736,83 @@ def select_competitor_set(cases: list[CaseMatch], physics: DomainPhysics, limit:
     return chosen[: max(limit, 3)]
 
 
+TIER_ALTERNATIVE_TYPE = {
+    TIER_MNC: "GLOBAL_INCUMBENT",
+    TIER_TRAD: "UNORGANISED_ALTERNATIVE",
+    TIER_HABIT: "LOCAL_WORKFLOW",
+    TIER_STARTUP: "INDIAN_STARTUP",
+}
+
+
+DANGLING_TAIL_WORDS = {"and", "or", "to", "for", "of", "with", "in", "on", "at", "by", "the", "a", "an", "from", "&"}
+
+
+def one_clause(value: object, limit: int = 170) -> str:
+    """One clean clause: first sentence only, cut at a word boundary, no dangling 'and…'."""
+    text = clean_text(value, 600).replace("…", " ").replace("...", " ")
+    text = re.split(r"(?<=[.!?])\s+", text, maxsplit=1)[0]
+    text = re.sub(r"[.!?;:,\s]+$", "", text).replace("(", ", ").replace(")", "")
+    text = " ".join(text.split())
+    if len(text) > limit:
+        text = text[:limit].rsplit(" ", 1)[0]
+    words = text.split()
+    while words and words[-1].lower().strip(",;") in DANGLING_TAIL_WORDS:
+        words.pop()
+    text = " ".join(words).rstrip(",; ")
+    return text[:1].upper() + text[1:] if text else ""
+
+
+def tier_pressure(row: dict) -> str:
+    """Plain two-sentence threat: what it is, then why it matters (grammar-safe for any description)."""
+    name = row["name"]
+    what = one_clause(row.get("what_it_does")) or "An existing option for the same buyer"
+    case = row.get("case")
+    if case is not None:
+        return f"{name} ({case.outcome}): {what}. A funded team already works in this space, so the buyer may have an option for the same need."
+    if row["tier"] == TIER_MNC:
+        return f"{name}: {what}. Brand, reach and buyer trust here set the bar every newcomer is compared against."
+    if row["tier"] == TIER_TRAD:
+        return f"{name}: {what}. The buyer relationship already sits here, often with credit or a personal touch you must beat."
+    if row["tier"] == TIER_HABIT:
+        return f"{name}: {what}. This costs the buyer almost nothing extra, so your offer must save clear time or money to replace it."
+    return f"{name}: {what}. This is a funded team chasing the same buyers with investor money."
+
+
+def tier_relevance(row: dict) -> str:
+    if row.get("case") is not None:
+        return f"Close real-company lookalike (similarity {row['case'].similarity:.2f}) from the YC directory."
+    if row.get("matched_words"):
+        return f"Matched to your brief on: {', '.join(row['matched_words'][:4])}."
+    return f"No word in your brief matched it; shown so the {TIER_LABELS[row['tier']].lower()} lane is not empty."
+
+
 def generate_competitor_foresight(brief: StructuredBusinessInput, physics: DomainPhysics) -> dict:
-    """STAGE 2 — competitors from the closest real companies, topped up with domain incumbents."""
+    """STAGE 2 — four-tier competitors from competitor_pool.py plus real lookalikes, with computed scores."""
     category = physics.domain.lower()
     cases = lookalike_cases(brief)
-    selected = select_competitor_set(cases, physics)
-    incumbent_strength = round(sum(entry["strength"] for entry in selected) / len(selected))
-    if cases:
-        # Density = how many close real analogs exist, not a per-domain constant.
-        category_density = min(100, 20 + 8 * len(cases))
-    else:
-        category_density = min(100, 24 + len(selected) * 9 + DOMAIN_DENSITY_FACTORS[physics.domain])
-    saturation = round((incumbent_strength * 0.5) + (category_density * 0.5))
+    read = market_read(brief, cases)
+    selected = [row for tier in COMPETITOR_TIERS for row in read["tiers"][tier]]
+    incumbent_strength = read["incumbent_strength"]
+    category_density = read["category_density"]
+    saturation = read["saturation_index"]
     candidate_names = [entry["name"] for entry in selected]
-    prompt = f"""SYSTEM: You are Prudex's India competitor-reality stage. Apply Blue Ocean Strategy: identify the precise non-consumption, cost, complexity, or workflow boundary that incumbents leave open. Return JSON only. Never invent a funding round, a product launch, a YC batch outcome, or an Inc42 article. You may discuss only these competitors: {', '.join(candidate_names)}.
+    # llama writes prose for at most five competitors (matched first, strongest first);
+    # the rest keep deterministic text. Ten at once overran the token budget.
+    llm_rows = sorted(selected, key=lambda row: (not row.get("matched"), -int(row.get("strength") or 0)))[:5]
+    llm_names = [row["name"] for row in llm_rows]
+    tier_lines = "\n".join(
+        f"- {TIER_LABELS[tier]}: " + ", ".join(row["name"] for row in read["tiers"][tier])
+        for tier in COMPETITOR_TIERS
+    )
+    prompt = f"""SYSTEM: You are Prudex's India competitor-reality stage. Apply Blue Ocean Strategy: identify the precise non-consumption, cost, complexity, or workflow boundary that incumbents leave open. Return JSON only. Never invent a funding round, a product launch, a YC batch outcome, or an Inc42 article. Write competitor_threats only for these competitors: {', '.join(llm_names)}.
+
+ALL COMPETITORS BY TIER (context) (large incumbents, traditional businesses, local habits, startups):
+{tier_lines}
 
 {evidence_packet(cases)}
 Use the shut-down and acquired cases as precedent: say what the brief shares with them and what it does differently. Ground the standout_wedge and the timeline in these cases, citing [id].
 
-NATURAL-SYNTHESIS RULE (NON-NEGOTIABLE): You are an elite VC. Your output MUST flow naturally. DO NOT awkwardly copy-paste phrases or full sentences into the middle of other sentences. SYNTHESIZE your thoughts. If you use a metric like 'TCO < 18 months', do not just repeat that exact phrase five times; discuss the operational reality behind it, such as maintenance savings, battery longevity, support burden, working capital, or switching friction. A competitor threat, relevance note, and current signal must each add different information.
+NATURAL-SYNTHESIS RULE (NON-NEGOTIABLE): You are an elite VC. Your output MUST flow naturally. DO NOT awkwardly copy-paste phrases or full sentences into the middle of other sentences. SYNTHESIZE your thoughts. A competitor threat, relevance note, and current signal must each add different information.
 
 BUSINESS BRIEF:
 {serialise_business_brief(brief)}
@@ -4634,13 +4820,19 @@ BUSINESS BRIEF:
 DOMAIN PHYSICS (immutable):
 {physics.model_dump_json()}
 
-COMPUTED MARKET PRESSURE (immutable): incumbent_strength={incumbent_strength}; category_density={category_density}; saturation_index=round(({incumbent_strength}*0.5)+({category_density}*0.5))={saturation}.
+COMPUTED MARKET PRESSURE (immutable): {read['saturation_formula']} Evidence level: {read['evidence_level']}. {read['evidence_note']}
 
-Return {{"competitor_threats":[{{"name":"one supplied incumbent","competitive_pressure":"unique 1-2 sentence brutal VC analysis of its actual business model and the precise threat","current_signal":"one concise natural-English sentence telling the founder what to verify in the field"}}],"standout_wedge":"one microscopic exploitable gap consistent with the domain physics","months_down_the_line":"specific near-term outcome","years_down_the_line":"specific medium-term outcome","decades_down_the_line":"durable long-term outcome"}}. Cover every supplied incumbent once. For the `current_signal` field, write a concise, natural English sentence advising the founder on what to verify in the field. DO NOT insert raw problem statements, long graph-node descriptions, metric lists, or a complete sentence lifted from another field. Ban 'Curated [domain] incumbent with a calculated competitive-strength proxy', generic filler, and unverified claims of a recent release. Do not apply E-commerce or consumer rules when the domain physics forbids them. No generic giant list and no phrase such as 'AI-powered differentiation'."""
-    result = stage_model_json("stage-2-competitor", prompt, num_predict=850, temperature=0.28) or {}
+Return {{"competitor_threats":[{{"name":"one supplied competitor","competitive_pressure":"unique 1-2 sentence plain analysis of its actual business model and the precise threat","current_signal":"one concise natural-English sentence telling the founder what to verify in the field"}}],"standout_wedge":"one microscopic exploitable gap consistent with the domain physics","months_down_the_line":"specific near-term outcome","years_down_the_line":"specific medium-term outcome","decades_down_the_line":"durable long-term outcome"}}. Cover each of these once: {', '.join(llm_names)}. Keep every string short. If the evidence level is low, say plainly that the market picture is uncertain. Ban generic filler and unverified claims of a recent release. No phrase such as 'AI-powered differentiation'."""
+    result = stage_model_json("stage-2-competitor", prompt, num_predict=1600, temperature=0.28)
+    if result is None:
+        # llama3.1 sometimes breaks the JSON mid-string; one cooler retry usually parses.
+        result = stage_model_json("stage-2-competitor-retry", prompt, num_predict=1600, temperature=0.1)
+    result = result or {}
     grounding = domain_market_grounding(physics)
-    llm_threats = model_competitor_threats(result.get("competitor_threats"), candidate_names)
-    llm_signals = model_competitor_signals(result.get("competitor_threats"), candidate_names)
+    llm_threats = model_competitor_threats(result.get("competitor_threats"), llm_names)
+    llm_signals = model_competitor_signals(result.get("competitor_threats"), llm_names)
+    if result:
+        print(f"stage-2-competitor: llama lines kept for threats {len(llm_threats)}/{len(llm_names)}, signals {len(llm_signals)}/{len(llm_names)}")
     competitors = []
     for index, entry in enumerate(selected):
         name = entry["name"]
@@ -4655,21 +4847,31 @@ Return {{"competitor_threats":[{{"name":"one supplied incumbent","competitive_pr
             }
         else:
             evidence = {
-                "alternative_type": entry.get("alternative_type", "INDIAN_STARTUP"),
+                "alternative_type": TIER_ALTERNATIVE_TYPE[entry["tier"]],
                 "evidence_status": "HYPOTHESIS",
-                "evidence_source": f"Research hypothesis {index + 1}: verify with YC, Inc42, and a primary company source before making an external claim.",
+                "evidence_source": "Prudex India competitor pool; strength is a planning estimate, verify with a primary source.",
                 "evidence_url": "",
             }
+        if entry["tier"] == TIER_HABIT:
+            competitor_category = "LOCAL_ALTERNATIVE"
+        elif entry["tier"] in {TIER_MNC, TIER_STARTUP} and entry.get("matched"):
+            competitor_category = "DIRECT"
+        else:
+            competitor_category = "INDIRECT"
         competitors.append({
             "name": name,
-            "category": "DIRECT" if index < 2 else "INDIRECT",
+            "category": competitor_category,
             "market": "INDIA",
-            "competitive_pressure": llm_threats.get(name) or fallback_competitor_pressure(name, physics, index),
+            "competitive_pressure": llm_threats.get(name) or tier_pressure(entry),
             "current_signal": current_signal,
             # Retain this legacy API field until all persisted board payloads
             # and clients read `current_signal` directly.
             "recent_product_or_market_move": current_signal,
-            "india_relevance": fallback_competitor_relevance(name, physics, index),
+            "india_relevance": tier_relevance(entry),
+            "tier": entry["tier"],
+            "strength": entry["strength"],
+            "what_it_does": one_clause(entry.get("what_it_does"), 240),
+            "matched_to_brief": bool(entry.get("matched")),
             **evidence,
         })
     fallback = default_wedge(category)
@@ -4679,12 +4881,20 @@ Return {{"competitor_threats":[{{"name":"one supplied incumbent","competitive_pr
         "incumbent_strength": incumbent_strength,
         "category_density": category_density,
         "saturation_index": saturation,
-        "saturation_formula": f"round((incumbent_strength {incumbent_strength} × 0.5) + (category_density {category_density} × 0.5)) = {saturation}",
+        "saturation_formula": read["saturation_formula"],
+        "confidence": read["confidence"],
+        "evidence_level": read["evidence_level"],
+        "evidence_note": read["evidence_note"],
+        "evidence_counts": read["evidence_counts"],
+        "sector": read["sector"],
+        "sector_label": read["sector_label"],
+        "durability": read["durability"],
+        "timeline_plain": read["timeline"],
         "standout_wedge": clean_text(result.get("standout_wedge"), 500) or fallback,
         "foresight_timeline": {
-            "months_down_the_line": clean_text(result.get("months_down_the_line"), 500) or "Within six months, the offer is tested against the existing incumbent and its familiar local workaround.",
-            "years_down_the_line": clean_text(result.get("years_down_the_line"), 500) or "Within three years, only a repeated workflow dataset or distribution lock-in can prevent feature convergence.",
-            "decades_down_the_line": clean_text(result.get("decades_down_the_line"), 500) or "Over a decade, durable value comes from embedded operating infrastructure rather than a surface-level interface.",
+            "months_down_the_line": clean_text(result.get("months_down_the_line"), 500) or read["timeline"]["year_1"],
+            "years_down_the_line": clean_text(result.get("years_down_the_line"), 500) or read["timeline"]["year_5"],
+            "decades_down_the_line": clean_text(result.get("decades_down_the_line"), 500) or read["timeline"]["year_10_plus"],
         },
         "real_cases": [case.to_dict() for case in cases],
     }
@@ -5208,6 +5418,22 @@ Counts: zero_to_one_moves 4-6 (sequence 1-6); shoe_dog_execution 4-6 (sequence 5
     fallback = domain_playbook_fallback(physics)
     if not isinstance(result, dict):
         return fallback
+    # llama often drops one field (e.g. failure_trigger) from a move; fill it from
+    # the domain template's move at the same position rather than lose the move.
+    for key, methodology in (("zero_to_one_moves", "ZERO_TO_ONE"), ("shoe_dog_execution", "SHOE_DOG")):
+        moves = result.get(key)
+        template = fallback.get(key) or []
+        if not isinstance(moves, list) or not template:
+            continue
+        for index, move in enumerate(moves):
+            if not isinstance(move, dict):
+                continue
+            spare = template[index % len(template)]
+            move.setdefault("methodology", methodology)
+            move.setdefault("sequence", spare.get("sequence"))
+            for field_name in ("action", "operating_detail", "success_signal", "failure_trigger"):
+                if not clean_text(move.get(field_name), 600):
+                    move[field_name] = spare.get(field_name, "")
     context = {"raw_brief_fragments": raw_brief_fragments}
     try:
         return FounderPlaybook.model_validate(result, context=context).model_dump()
@@ -5233,10 +5459,18 @@ Counts: zero_to_one_moves 4-6 (sequence 1-6); shoe_dog_execution 4-6 (sequence 5
         return fallback
 
 
-def compile_war_room_payload(brief: StructuredBusinessInput, raw_brief: StructuredBusinessInput | None = None) -> WarRoomPayload:
+def compile_war_room_payload(
+    brief: StructuredBusinessInput,
+    raw_brief: StructuredBusinessInput | None = None,
+    *,
+    domain_choice: str | None = None,
+    intent: dict | None = None,
+) -> WarRoomPayload:
     """Execute the pipeline with bounded validation-aware self-healing retries."""
     original = raw_brief or brief
-    physics = classify_domain_physics(brief)
+    physics = classify_domain_physics(
+        brief, domain_choice=domain_choice, intent=intent, intent_fields=original.model_dump()
+    )
     state = WarRoomPipelineState(brief=brief, raw_brief=original, domain=physics)
     raw_fragments = [str(value) for value in original.model_dump().values()]
     state.icps = generate_icp_personas(state.brief, state.domain)
@@ -5280,6 +5514,7 @@ def compile_war_room_payload(brief: StructuredBusinessInput, raw_brief: Structur
                     "reddit_insights": insights,
                 },
                 "competitor_foresight": state.competitor_foresight,
+                "warnings": [notice for notice in (india_warning(original),) if notice],
             }
             return WarRoomPayload.model_validate(payload, context={"raw_brief_fragments": raw_fragments})
         except (ValidationError, ValueError) as error:
@@ -5302,14 +5537,46 @@ def read_root():
     return {"status": "Prudex API is active"}
 
 
+def domain_gate(raw_brief: StructuredBusinessInput, choice: str | None) -> tuple[dict | None, dict | None]:
+    """Confidence check before any llama call, on the raw text (sanitize_input rewrites "app").
+
+    Returns (intent, question). A question means: do not build a board, ask the user.
+    """
+    if choice:
+        return None, None
+    fields = raw_brief.model_dump()
+    try:
+        intent = domain_intent.score(fields)
+    except Exception as error:  # embedding model unavailable: keyword + llama fallback
+        print(f"domain_intent unavailable, using keyword picker: {error}")
+        return None, None
+    if intent["level"] == "low" or brief_quality(raw_brief)["specificity"] < 45:
+        if not intent["reason"]:
+            intent = {**intent, "reason": "too_thin"}
+        return intent, domain_intent.clarifying_question(fields, intent)
+    return intent, None
+
+
 @app.post("/api/generate-graph", response_model=WarRoomPayload)
 def generate_graph(req: GraphRequest) -> WarRoomPayload:
     if not req.prompt.strip():
         raise HTTPException(status_code=400, detail="Prompt cannot be empty")
     raw_brief = parse_structured_brief(req.prompt)
+    unclear = unclear_idea(raw_brief)
+    if unclear is not None:
+        # Gibberish or a very vague brief: ask for detail instead of building a board.
+        raise HTTPException(status_code=422, detail=unclear["message"])
+    choice = (req.domain_choice or "").strip().upper() or None
+    if choice and choice not in DOMAIN_RULES:
+        raise HTTPException(status_code=422, detail=f"Unknown domain choice: {req.domain_choice}")
+    intent, question = domain_gate(raw_brief, choice)
+    if question is not None:
+        return JSONResponse(question)
     brief = sanitize_input(raw_brief)
     try:
-        return compile_war_room_payload(brief, raw_brief)
+        return compile_war_room_payload(brief, raw_brief, domain_choice=choice, intent=intent)
+    except ClarificationNeeded as question:
+        return JSONResponse(question.payload)
     except HTTPException:
         raise
     except Exception as error:
