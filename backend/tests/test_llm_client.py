@@ -23,7 +23,7 @@ class LLMClientTest(unittest.TestCase):
             self.assertEqual(post.call_count, 2)
 
     def test_missing_key_raises_value_error(self):
-        with mock.patch.dict(os.environ, {"PRUDEX_LLM_API_KEY": ""}):
+        with mock.patch.dict(os.environ, {"PRUDEX_LLM_API_KEY": ""}), mock.patch.object(llm_client, "_env_file", return_value={}):
             with self.assertRaises(ValueError):
                 llm_client.llm_text("p", max_tokens=5, temperature=0)
 

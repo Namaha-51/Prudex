@@ -19,25 +19,28 @@ MAX_ATTEMPTS = 4
 MAX_RETRY_WAIT = 30.0
 
 
-def load_env(path: Path = Path(__file__).resolve().parent / ".env") -> None:
-    if not path.is_file():
-        return
-    for line in path.read_text(encoding="utf-8").splitlines():
-        line = line.strip()
-        if not line or line.startswith("#") or "=" not in line:
-            continue
-        key, value = line.split("=", 1)
-        os.environ.setdefault(key.strip(), value.strip().strip("\"'"))
+ENV_PATH = Path(__file__).resolve().parent / ".env"
+SETTING_KEYS = ("PRUDEX_LLM_BASE_URL", "PRUDEX_MODEL", "PRUDEX_LLM_API_KEY")
 
 
-load_env()
+def _env_file(path: Path = ENV_PATH) -> dict[str, str]:
+    """Read backend/.env on every call, so a newly pasted key works without a restart."""
+    values: dict[str, str] = {}
+    if path.is_file():
+        for line in path.read_text(encoding="utf-8").splitlines():
+            line = line.strip()
+            if line and not line.startswith("#") and "=" in line:
+                key, value = line.split("=", 1)
+                values[key.strip()] = value.strip().strip("\"'")
+    return values
 
 
 def _settings() -> tuple[str, str, str]:
+    values = {**_env_file(), **{key: os.environ[key] for key in SETTING_KEYS if os.environ.get(key)}}
     return (
-        (os.environ.get("PRUDEX_LLM_BASE_URL") or DEFAULT_BASE_URL).rstrip("/"),
-        os.environ.get("PRUDEX_MODEL") or DEFAULT_MODEL,
-        os.environ.get("PRUDEX_LLM_API_KEY", ""),
+        (values.get("PRUDEX_LLM_BASE_URL") or DEFAULT_BASE_URL).rstrip("/"),
+        values.get("PRUDEX_MODEL") or DEFAULT_MODEL,
+        values.get("PRUDEX_LLM_API_KEY", ""),
     )
 
 
