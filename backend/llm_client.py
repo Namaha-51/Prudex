@@ -13,9 +13,9 @@ import time
 import requests
 
 DEFAULT_BASE_URL = "https://api.groq.com/openai/v1"
-DEFAULT_MODEL = "llama-3.3-70b-versatile"
+DEFAULT_MODEL = "openai/gpt-oss-120b"
 RETRY_STATUSES = {429, 500, 502, 503, 504}
-MAX_ATTEMPTS = 4
+MAX_ATTEMPTS = 6
 MAX_RETRY_WAIT = 30.0
 
 
@@ -69,6 +69,9 @@ def _chat(prompt: str, *, max_tokens: int, temperature: float, timeout, json_mod
     }
     if json_mode:
         body["response_format"] = {"type": "json_object"}
+    # Reasoning tokens count against max_tokens; keep them small so the answer fits.
+    if "gpt-oss" in model:
+        body["reasoning_effort"] = "low"
     attempt = 0
     while True:
         response = requests.post(
