@@ -1,14 +1,14 @@
 """Run one pipeline stage on saved test briefs and print a short pass/fail table.
 
-Cheaper than a full board: a stage takes seconds offline, ~30 s with llama.
+Cheaper than a full board: a stage takes seconds offline, longer with the model API.
 
     cd backend
     .venv/bin/python scripts/stage_check.py scores            # offline, instant
-    .venv/bin/python scripts/stage_check.py domain --llm      # stage 0 with llama
+    .venv/bin/python scripts/stage_check.py domain --llm      # stage 0 with model
     .venv/bin/python scripts/stage_check.py competitor --llm --brief dairy
     .venv/bin/python scripts/stage_check.py unclear
 
-Without --llm every llama call is stubbed out, so only deterministic code runs.
+Without --llm every model call is stubbed out, so only deterministic code runs.
 """
 from __future__ import annotations
 
@@ -68,7 +68,7 @@ def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("stage", choices=["scores", "domain", "competitor", "unclear"])
     parser.add_argument("--brief", choices=sorted(BRIEFS), action="append", help="repeatable; default all")
-    parser.add_argument("--llm", action="store_true", help="call llama (Ollama) instead of stubbing it")
+    parser.add_argument("--llm", action="store_true", help="call the model API instead of stubbing it")
     parser.add_argument("--show", action="store_true", help="print sample competitor lines")
     parser.add_argument("--choice", help="answer to the clarifying question, e.g. B2B_SAAS")
     args = parser.parse_args()
@@ -111,7 +111,7 @@ def main() -> int:
                     detail = conf + f"{physics.domain} / buyer or sector: {physics.sector or '-'} | {physics.business_model}"
                 except app.ClarificationNeeded as asked:
                     got["domain"] = "ASK"
-                    detail = conf + f"LLAMA DISAGREED, ASKS: {asked.payload['question']}"
+                    detail = conf + f"MODEL DISAGREED, ASKS: {asked.payload['question']}"
             if not args.choice and key in EXPECT_DOMAIN:
                 expect = {**expect, "domain": EXPECT_DOMAIN[key]}
         else:  # competitor
@@ -135,7 +135,7 @@ def main() -> int:
         status = "FAIL" if misses else "pass"
         print(f"{status:4} {key:9} {time.time() - started:5.1f}s  {detail}" + (f"  [{'; '.join(misses)}]" if misses else ""))
     if not args.llm and llm_calls:
-        print(f"(llama stubbed: {len(llm_calls)} call(s) skipped)")
+        print(f"(model stubbed: {len(llm_calls)} call(s) skipped)")
     return 1 if failures else 0
 
 

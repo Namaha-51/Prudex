@@ -31,7 +31,7 @@ EMBEDDING_CACHE_DIR = VECTOR_STORE_DIR / "embedding_model"
 PERSONAS_PATH = KNOWLEDGE_BASE_DIR / "personas.json"
 FRAMEWORKS_PATH = KNOWLEDGE_BASE_DIR / "frameworks.json"
 # Chroma's bundled ONNX implementation of the open-source all-MiniLM-L6-v2
-# model keeps vector retrieval independent from the installed Ollama version.
+# model keeps vector retrieval independent from the chat model provider.
 EMBEDDING_MODEL = "all-MiniLM-L6-v2 (Chroma ONNX)"
 VALID_CATEGORIES = frozenset({"Desirability", "Viability", "Feasibility"})
 STOPWORDS = frozenset({

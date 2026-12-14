@@ -13,6 +13,7 @@ from typing import Literal
 from uuid import uuid4
 
 from case_engine import CaseMatch, evidence_packet, find_lookalikes
+from llm_client import describe as describe_llm, llm_json, llm_text
 from competitor_pool import HABIT as TIER_HABIT, MNC as TIER_MNC, SECTOR_META, STARTUP as TIER_STARTUP, TIERS as COMPETITOR_TIERS, TRAD as TIER_TRAD
 import domain_intent
 from market_scoring import (
@@ -32,6 +33,7 @@ from rag_engine import (
 )
 
 app = FastAPI()
+print(f"LLM: {describe_llm()}")
 
 app.add_middleware(
     CORSMiddleware,
@@ -1312,7 +1314,7 @@ def normalise_graph(
             "node_type": classify_node_type(raw_node.get("node_type"), level, node_type),
             "summary": clean_text(raw_node.get("summary"), 360) or "This point needs a closer look before you make a decision.",
             # Every node carries its uncertainty badge in its metric. This is
-            # enforced server-side in case Ollama misses the output contract.
+            # enforced server-side in case the model misses the output contract.
             "metric": metric,
             "detailed_analysis": detail_text(
                 raw_node.get("detailed_analysis"), raw_node.get("summary"), metric
@@ -1365,7 +1367,7 @@ def normalise_graph(
     root["detailed_analysis"] = detail_text("", root["summary"], root["metric"])
     root["suggested_solution"] = ""
 
-    # Ollama can occasionally return every item as a direct child. Keep useful
+    # The model can occasionally return every item as a direct child. Keep useful
     # analysis content, but construct the actual parent/child tree here so the
     # user always receives a readable four-tier decision map.
     def label_key(value: str) -> str:
@@ -2068,7 +2070,7 @@ def fallback_indian_personas(brief: StructuredBusinessInput) -> list[dict]:
         sentiments = ("CYNICAL", "SKEPTICAL", "NEUTRAL", "POSITIVE")
         # Recovery output is intentionally varied, too: the initial grammar,
         # decision test, and closing condition change with each profile rather
-        # than emitting the same sentence 100 times when Ollama is unavailable.
+        # than emitting the same sentence 100 times when the model is unavailable.
         verdict_forms = (
             f"{slot['name']} in {slot['city']} will dismiss {concept} until the {price} spend replaces a costly daily workaround without breaking the {channel} habit.",
             f"For this {slot['designation'].lower()}, the question is whether {concept} removes one ugly hand-off; a prettier layer at {price} will not survive the current {channel} routine.",
@@ -2398,9 +2400,9 @@ def serialise_business_brief(brief: StructuredBusinessInput) -> str:
 
 
 def parse_llm_json(raw_response: object) -> dict:
-    """Parse a JSON object even when Ollama accidentally wraps it in fences."""
+    """Parse a JSON object even when the model accidentally wraps it in fences."""
     if not isinstance(raw_response, str):
-        raise ValueError("Ollama did not return text.")
+        raise ValueError("The model did not return text.")
     response = raw_response.strip()
     if response.startswith("```"):
         response = re.sub(r"^```(?:json)?\s*", "", response, flags=re.IGNORECASE)
@@ -2410,13 +2412,13 @@ def parse_llm_json(raw_response: object) -> dict:
     except json.JSONDecodeError:
         start = response.find("{")
         if start == -1:
-            raise ValueError("Ollama response did not contain a JSON object.")
+            raise ValueError("The model response did not contain a JSON object.")
         try:
             parsed, _ = json.JSONDecoder().raw_decode(response[start:])
         except json.JSONDecodeError as error:
-            raise ValueError(f"Ollama returned invalid JSON: {error.msg}") from error
+            raise ValueError(f"The model returned invalid JSON: {error.msg}") from error
     if not isinstance(parsed, dict):
-        raise ValueError("Ollama JSON must be an object.")
+        raise ValueError("The model JSON must be an object.")
     return parsed
 
 
@@ -2534,7 +2536,7 @@ def generate_category_branch(
     category: str,
     context: RelevantContext,
 ) -> dict:
-    """Run one deliberately narrow Ollama call for one validation category."""
+    """Run one deliberately narrow model call for one validation category."""
     branch_type = CATEGORY_NODE_TYPES[category]
     board_summary_contract = ""
     if category == "Desirability":
@@ -2656,26 +2658,9 @@ explanation. Follow the parent-node template exactly, especially the
 two-sentence detailed_analysis value.
 """
         try:
-            response = requests.post(
-                "http://localhost:11434/api/generate",
-                json={
-                    "model": "llama3.1",
-                    "prompt": prompt,
-                    "stream": False,
-                    "format": "json",
-                    "keep_alive": "10m",
-                    "options": {
-                        "temperature": 0.35,
-                        "repeat_penalty": 1.14,
-                        "num_predict": 900,
-                        "num_ctx": 4096,
-                    },
-                },
-                timeout=(5, 45),
-            )
-            response.raise_for_status()
+            reply_text = llm_json(prompt, max_tokens=900, temperature=0.35, timeout=(5, 45))
             return validate_branch_payload(
-                parse_llm_json(response.json().get("response")),
+                parse_llm_json(reply_text),
                 category,
                 brief.concept,
                 allow_analysis_fallback=attempt == 1,
@@ -2683,13 +2668,13 @@ two-sentence detailed_analysis value.
         except (requests.RequestException, ValueError, TypeError, json.JSONDecodeError) as error:
             last_error = error
             print(
-                f"Ollama {category} branch attempt {attempt + 1} failed: {error}"
+                f"The model {category} branch attempt {attempt + 1} failed: {error}"
             )
 
     # A rare double malformed response should not fail the complete map. The
     # generated parent carries an explicit, contextual safety summary; the
     # normaliser then supplies the remaining readable branch structure.
-    print(f"Ollama {category} branch using safe recovery: {last_error}")
+    print(f"The model {category} branch using safe recovery: {last_error}")
     return recovery_branch(brief, category)
 
 
@@ -3054,7 +3039,7 @@ def generate_indian_persona_engine(brief: StructuredBusinessInput) -> list[dict]
 
     Four 25-person calls are materially more reliable than asking a local model
     to emit a graph plus 100 rich records in one response. A strict recovery
-    pool still preserves the public contract when Ollama is unavailable.
+    pool still preserves the public contract when the model is unavailable.
     """
     slots = indian_persona_slots()
     brief_text = serialise_business_brief(brief)
@@ -3102,20 +3087,8 @@ Non-negotiable diversity contract:
 - Never claim that a person controls a percentage of a market, that a startup shipped something, or that Inc42/YC reports a fact unless it is explicitly in the research lanes. Mark only the provided research lanes as source-linked.
 """
         try:
-            response = requests.post(
-                "http://localhost:11434/api/generate",
-                json={
-                    "model": "llama3.1",
-                    "prompt": prompt,
-                    "stream": False,
-                    "format": "json",
-                    "keep_alive": "10m",
-                    "options": {"temperature": 0.82, "repeat_penalty": 1.24, "num_predict": 3600, "num_ctx": 8192},
-                },
-                timeout=(5, 75),
-            )
-            response.raise_for_status()
-            payload = parse_llm_json(response.json().get("response"))
+            reply_text = llm_json(prompt, max_tokens=3600, temperature=0.82, timeout=(5, 75))
+            payload = parse_llm_json(reply_text)
             records = payload.get("personas") if isinstance(payload.get("personas"), list) else []
             if len(records) != 25:
                 raise ValueError("Persona batch did not contain exactly 25 records.")
@@ -3259,13 +3232,8 @@ For named_competitors, return 3 to 8 entries. Do not return a generic Google/Mic
     for attempt in range(2):
         repair = "" if attempt == 0 else "\nJSON REPAIR: Return the complete four-level Yin-Yang graph again. Check all three fixed Level-1 pillars, GREY Level-2 strategic topics, GREEN Level-3 validation advantages, one RED Level-4 friction per advantage, exactly 15 distributed persona_profiles, the dense structured board_summary counts, 3-8 India-specific competitor entries with market_grounding, no raw brief echo in node_title, and every required node field."
         try:
-            response = requests.post(
-                "http://localhost:11434/api/generate",
-                json={"model": "llama3.1", "prompt": prompt + repair, "stream": False, "format": "json", "keep_alive": "10m", "options": {"temperature": 0.4, "repeat_penalty": 1.2, "num_predict": 6500, "num_ctx": 16384}},
-                timeout=(5, 180),
-            )
-            response.raise_for_status()
-            payload = parse_llm_json(response.json().get("response"))
+            reply_text = llm_json(prompt + repair, max_tokens=6500, temperature=0.4, timeout=(5, 180))
+            payload = parse_llm_json(reply_text)
             validate_v2_shape(payload, brief)
             return normalise_v2_graph(payload, brief, indian_personas)
         except (requests.RequestException, ValueError, TypeError, json.JSONDecodeError) as error:
@@ -3343,7 +3311,7 @@ def fallback_live_intel(node: dict) -> LiveIntelResponse:
 def generate_live_intel(req: LiveIntelRequest) -> LiveIntelResponse:
     """Synthesize a short, evidence-disciplined warning stream for one node.
 
-    This deliberately uses one RAG category and one compact Ollama call. It
+    This deliberately uses one RAG category and one compact model call. It
     prevents the live UI from dumping the full board back into the model while
     still grounding the telemetry in the active persona and framework.
     """
@@ -3413,20 +3381,8 @@ Rules:
 """
 
     try:
-        response = requests.post(
-            "http://localhost:11434/api/generate",
-            json={
-                "model": "llama3.1",
-                "prompt": prompt,
-                "stream": False,
-                "format": "json",
-                "keep_alive": "10m",
-                "options": {"temperature": 0.25, "repeat_penalty": 1.12, "num_predict": 420, "num_ctx": 4096},
-            },
-            timeout=(5, 35),
-        )
-        response.raise_for_status()
-        payload = parse_llm_json(response.json().get("response"))
+        reply_text = llm_json(prompt, max_tokens=420, temperature=0.25, timeout=(5, 35))
+        payload = parse_llm_json(reply_text)
         payload["generated_at"] = datetime.now(timezone.utc).strftime("%H:%M:%SZ")
         return LiveIntelResponse.model_validate(payload)
     except (requests.RequestException, ValueError, TypeError, ValidationError, json.JSONDecodeError) as error:
@@ -3475,7 +3431,7 @@ def board_snapshot(graph: dict) -> str:
 
 
 def fallback_market_oracle(graph: dict, question: str) -> str:
-    """Give a board-derived answer if local retrieval or Ollama is unavailable."""
+    """Give a board-derived answer if local retrieval or the model is unavailable."""
     nodes = graph.get("nodes") if isinstance(graph.get("nodes"), list) else []
     risks = [
         clean_text(node.get("node_verdict") or node.get("label"), 100)
@@ -3539,21 +3495,10 @@ Return Markdown only, in exactly this structure:
 Rules: each section is limited to three or four sentences total. Use only headers and bullets—no preamble, no conclusion, no essay paragraphs. Cite the board's actual node titles where useful; never invent market facts, statistics, competitors, or source material; do not use generic software phrases; do not ask the founder to pick a node; do not adopt any individual persona tone.
 """
     try:
-        response = requests.post(
-            "http://localhost:11434/api/generate",
-            json={
-                "model": "llama3.1",
-                "prompt": prompt,
-                "stream": False,
-                "keep_alive": "10m",
-                "options": {"temperature": 0.32, "repeat_penalty": 1.12, "num_predict": 520, "num_ctx": 6000},
-            },
-            timeout=(5, 45),
-        )
-        response.raise_for_status()
-        reply = clean_text(response.json().get("response"), 1800)
+        reply_text = llm_text(prompt, max_tokens=520, temperature=0.32, timeout=(5, 45))
+        reply = clean_text(reply_text, 1800)
         return reply or fallback_market_oracle(req.graph, req.user_message)
-    except requests.RequestException as error:
+    except (requests.RequestException, ValueError) as error:
         print(f"Market oracle synthesis fallback: {error}")
         return fallback_market_oracle(req.graph, req.user_message)
 
@@ -3692,7 +3637,7 @@ def classify_domain_physics(
                 f"{intent['gap']:.2f} ahead of '{domain_intent.DOMAIN_LABELS[intent['runner_up']]}')."
             )
             if intent["level"] == "medium":
-                # Llama only votes. If it disagrees with a middling pick, ask instead of guessing.
+                # The model only votes. If it disagrees with a middling pick, ask instead of guessing.
                 vote_prompt = f"""SYSTEM: Return JSON only. Which ONE of these domains best describes what this business builds and sells? Judge the product, not the customer's industry.
 
 BUSINESS BRIEF:
@@ -3729,7 +3674,7 @@ Return only {{"domain":"one key from DOMAINS"}}."""
             sector=sector,
             sector_label=SECTOR_META[sector]["label"] if sector else "",
         )
-    # --- Fallback: keyword evidence + llama (used only if embeddings are unavailable). ---
+    # --- Fallback: keyword evidence + model (used only if embeddings are unavailable). ---
     # Not normalise_title_text: that truncates to 160 chars and would hide later fields.
     normalized = " ".join(re.findall(r"[a-z0-9]+", " ".join(brief.model_dump().values()).lower()))
     keyword_scores = {
@@ -3875,26 +3820,12 @@ ICP_MARKETS = (
 
 
 def stage_model_json(stage: str, prompt: str, *, num_predict: int, temperature: float, read_timeout: float = 120) -> dict | None:
-    """Run one isolated local-model stage; stage callers own deterministic recovery.
+    """Run one isolated model stage; stage callers own deterministic recovery.
 
-    The read timeout covers queueing too: a single-GPU Ollama runs requests one
-    at a time, and the first call after idle also pays the model load.
     """
     try:
-        response = requests.post(
-            "http://localhost:11434/api/generate",
-            json={
-                "model": "llama3.1",
-                "prompt": prompt,
-                "stream": False,
-                "format": "json",
-                "keep_alive": "10m",
-                "options": {"temperature": temperature, "repeat_penalty": 1.22, "num_predict": num_predict, "num_ctx": 8192},
-            },
-            timeout=(5, read_timeout),
-        )
-        response.raise_for_status()
-        return parse_llm_json(response.json().get("response"))
+        reply_text = llm_json(prompt, max_tokens=num_predict, temperature=temperature, timeout=(5, read_timeout))
+        return parse_llm_json(reply_text)
     except (requests.RequestException, ValueError, TypeError, json.JSONDecodeError) as error:
         print(f"{stage} stage recovery used: {error}")
         return None
@@ -4328,8 +4259,8 @@ PEOPLE:
 
 Return exactly {{"personas":[{{"id":"given id","verdict":"1-2 first-person sentences in this person's own voice and temperament","sentiment":"one of that person's allowed_sentiment values","top_issue":"the single issue they raise, max 10 words","would_win_me":"what would change their mind, max 20 words"}}]}}.
 Rules: return all ten ids once. Each person's top_issue must be different. Money is in rupees (INR), never dollars. The product has no brand name; never call it "Prudex". Do not start two verdicts with the same words. Ban "it depends", "I need to see", "this tool", "game changer"."""
-    # Five of these are sent at once; on a one-request-at-a-time Ollama the last
-    # waits for the other four, so allow the whole queue to drain.
+    # Five of these are sent at once; a rate-limited provider may make the last
+    # one wait, so allow a long read.
     result = stage_model_json(f"stage-1b-voices-{segment['segment_index'] + 1}", prompt, num_predict=1500, temperature=0.75, read_timeout=360)
     raw = result.get("personas") if isinstance(result, dict) and isinstance(result.get("personas"), list) else []
     return {clean_text(item.get("id"), 80): item for item in raw if isinstance(item, dict)}
@@ -4664,7 +4595,7 @@ def strip_unknown_case_ids(text: str, valid_ids: set[str]) -> tuple[str, list[st
     """Drop [yc_N] citations the model invented; return the text and the real ids cited."""
     cited: list[str] = []
     def keep(match: re.Match) -> str:
-        # llama3.1 often shortens [yc_1266] to [1266]; restore the canonical form.
+        # The model often shortens [yc_1266] to [1266]; restore the canonical form.
         case_id = f"yc_{match.group(1)}"
         if case_id in valid_ids:
             if case_id not in cited:
@@ -4796,7 +4727,7 @@ def generate_competitor_foresight(brief: StructuredBusinessInput, physics: Domai
     category_density = read["category_density"]
     saturation = read["saturation_index"]
     candidate_names = [entry["name"] for entry in selected]
-    # llama writes prose for at most five competitors (matched first, strongest first);
+    # model writes prose for at most five competitors (matched first, strongest first);
     # the rest keep deterministic text. Ten at once overran the token budget.
     llm_rows = sorted(selected, key=lambda row: (not row.get("matched"), -int(row.get("strength") or 0)))[:5]
     llm_names = [row["name"] for row in llm_rows]
@@ -4825,14 +4756,14 @@ COMPUTED MARKET PRESSURE (immutable): {read['saturation_formula']} Evidence leve
 Return {{"competitor_threats":[{{"name":"one supplied competitor","competitive_pressure":"unique 1-2 sentence plain analysis of its actual business model and the precise threat","current_signal":"one concise natural-English sentence telling the founder what to verify in the field"}}],"standout_wedge":"one microscopic exploitable gap consistent with the domain physics","months_down_the_line":"specific near-term outcome","years_down_the_line":"specific medium-term outcome","decades_down_the_line":"durable long-term outcome"}}. Cover each of these once: {', '.join(llm_names)}. Keep every string short. If the evidence level is low, say plainly that the market picture is uncertain. Ban generic filler and unverified claims of a recent release. No phrase such as 'AI-powered differentiation'."""
     result = stage_model_json("stage-2-competitor", prompt, num_predict=1600, temperature=0.28)
     if result is None:
-        # llama3.1 sometimes breaks the JSON mid-string; one cooler retry usually parses.
+        # The model sometimes breaks the JSON mid-string; one cooler retry usually parses.
         result = stage_model_json("stage-2-competitor-retry", prompt, num_predict=1600, temperature=0.1)
     result = result or {}
     grounding = domain_market_grounding(physics)
     llm_threats = model_competitor_threats(result.get("competitor_threats"), llm_names)
     llm_signals = model_competitor_signals(result.get("competitor_threats"), llm_names)
     if result:
-        print(f"stage-2-competitor: llama lines kept for threats {len(llm_threats)}/{len(llm_names)}, signals {len(llm_signals)}/{len(llm_names)}")
+        print(f"stage-2-competitor: model lines kept for threats {len(llm_threats)}/{len(llm_names)}, signals {len(llm_signals)}/{len(llm_names)}")
     competitors = []
     for index, entry in enumerate(selected):
         name = entry["name"]
@@ -4988,7 +4919,7 @@ def validation_repair_message(error: Exception) -> str:
 
 
 def repair_prompt_suffix(validation_feedback: str) -> str:
-    """Ollama /generate has no messages API, so encode the retry as a user turn."""
+    """Encode the retry as a follow-up turn inside the single prompt."""
     feedback = clean_text(validation_feedback, 1800)
     return f"\n\nUSER: {feedback}" if feedback else ""
 
@@ -5005,7 +4936,7 @@ class FrictionEnrichment(BaseModel):
     def enforce_solution_shape_and_shells(self) -> "FrictionEnrichment":
         steps = solution_steps(serialise_suggested_solution(self.suggested_solution))
         if len(steps) < 3:
-            # llama3.1 often returns the three sentences as one string.
+            # The model often returns the three sentences as one string.
             steps = semantic_atoms(self.suggested_solution)
         steps = steps[:3]
         self.suggested_solution = steps
@@ -5418,7 +5349,7 @@ Counts: zero_to_one_moves 4-6 (sequence 1-6); shoe_dog_execution 4-6 (sequence 5
     fallback = domain_playbook_fallback(physics)
     if not isinstance(result, dict):
         return fallback
-    # llama often drops one field (e.g. failure_trigger) from a move; fill it from
+    # model often drops one field (e.g. failure_trigger) from a move; fill it from
     # the domain template's move at the same position rather than lose the move.
     for key, methodology in (("zero_to_one_moves", "ZERO_TO_ONE"), ("shoe_dog_execution", "SHOE_DOG")):
         moves = result.get(key)
@@ -5538,7 +5469,7 @@ def read_root():
 
 
 def domain_gate(raw_brief: StructuredBusinessInput, choice: str | None) -> tuple[dict | None, dict | None]:
-    """Confidence check before any llama call, on the raw text (sanitize_input rewrites "app").
+    """Confidence check before any model call, on the raw text (sanitize_input rewrites "app").
 
     Returns (intent, question). A question means: do not build a board, ask the user.
     """
@@ -5654,14 +5585,8 @@ Conversation so far:
 User's follow-up: {clean_text(req.user_message, 800)}
 """
     try:
-        response = requests.post(
-            "http://localhost:11434/api/generate",
-            json={"model": "llama3.1", "prompt": system_prompt, "stream": False},
-            timeout=60,
-        )
-        if response.status_code != 200:
-            raise HTTPException(status_code=500, detail="Ollama returned an error")
-        return {"reply": clean_text(response.json().get("response"), 1800) or "I could not generate a response for this point."}
+        reply_text = llm_text(system_prompt, max_tokens=700, temperature=0.6, timeout=(5, 60))
+        return {"reply": clean_text(reply_text, 1800) or "I could not generate a response for this point."}
     except HTTPException:
         raise
     except Exception as error:

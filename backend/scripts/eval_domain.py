@@ -1,4 +1,4 @@
-"""Offline accuracy check for the domain picker on 240 real startup ideas (no llama).
+"""Offline accuracy check for the domain picker on 240 real startup ideas (no model calls).
 
 Each test idea is a YC company: its one-liner is the concept, the first line of
 its description is the problem, and its YC category (mapped to our domains) is
