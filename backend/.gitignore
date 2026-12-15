@@ -3,6 +3,10 @@ venv/
 __pycache__/
 *.pyc
 .prudex_chroma/
+# Local SQLite board store and eval reports
+data/
+eval_reports/
+.pytest_cache/
 *.log
 .env
 .env.*

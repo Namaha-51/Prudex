@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import { Check, Clipboard, FileText, X } from 'lucide-react';
-import type { GraphData } from '@/lib/storage';
+import type { GraphData } from '@/lib/types';
 
 export type InvestorDeckBrief = {
   concept: string;

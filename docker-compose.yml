@@ -1,0 +1,31 @@
+# Local production-like stack: Postgres + the Prudex API.
+#   docker compose up --build        then run the frontend with `npm run dev`
+# Put PRUDEX_LLM_API_KEY (and the other model settings) in backend/.env.
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: prudex
+      POSTGRES_PASSWORD: prudex-local-only
+      POSTGRES_DB: prudex
+    volumes:
+      - prudex-db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U prudex -d prudex"]
+      interval: 5s
+      retries: 10
+
+  api:
+    build: ./backend
+    env_file: ./backend/.env
+    environment:
+      DATABASE_URL: postgresql://prudex:prudex-local-only@db:5432/prudex
+      ALLOWED_ORIGINS: http://localhost:3000
+    ports:
+      - "8000:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  prudex-db:

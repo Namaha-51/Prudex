@@ -2,7 +2,8 @@
 
 import { useState } from 'react';
 import { Bot, Loader2, Send } from 'lucide-react';
-import type { GraphData } from '@/lib/storage';
+import { apiFetch } from '@/lib/api';
+import type { GraphData } from '@/lib/types';
 
 type Message = { id: string; role: 'user' | 'assistant'; text: string };
 
@@ -38,13 +39,9 @@ export default function MarketOracleChat({ graph, idea }: MarketOracleChatProps)
     setInput('');
     setLoading(true);
     try {
-      const response = await fetch('http://localhost:8000/api/market-oracle', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ idea, graph, user_message: question, history: messages.map(({ role, text }) => ({ role, text })) }),
+      const data = await apiFetch<{ reply?: string }>('market-oracle', {
+        body: { idea, graph, user_message: question, history: messages.map(({ role, text }) => ({ role, text })) },
       });
-      if (!response.ok) throw new Error('The board-wide analysis service is unavailable.');
-      const data = await response.json() as { reply?: string };
       setMessages((current) => [...current, { id: `market-assistant-${Date.now()}`, role: 'assistant', text: data.reply?.trim() || 'No board-wide answer was returned.' }]);
     } catch (error) {
       console.error(error);

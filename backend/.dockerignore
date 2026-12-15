@@ -1,0 +1,14 @@
+.git
+.env
+.env.*
+!.env.example
+.venv/
+venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.prudex_chroma/
+data/
+eval_reports/
+*.bak*
+*.log

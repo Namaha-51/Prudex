@@ -2,7 +2,8 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import { Activity, AlertTriangle, ChevronDown, ChevronUp, Radio, ShieldAlert } from 'lucide-react';
-import type { GraphData } from '@/lib/storage';
+import { apiFetch } from '@/lib/api';
+import type { GraphData } from '@/lib/types';
 
 type IntelEvent = { code: string; severity: 'warning' | 'watch' | 'positive'; source: string; message: string };
 type IntelPayload = { status: 'active' | 'watch' | 'warning'; headline: string; events: IntelEvent[]; generated_at: string };
@@ -41,16 +42,10 @@ export default function LiveIntelBlock({ node, graph, idea, collapsed = false, o
   useEffect(() => {
     if (!node) return;
     const controller = new AbortController();
-    void fetch('http://localhost:8000/api/live-intel', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+    void apiFetch<IntelPayload>('live-intel', {
       signal: controller.signal,
-      body: JSON.stringify({ node, idea, active_nodes: graph.nodes.slice(0, 28) }),
+      body: { node, idea, active_nodes: graph.nodes.slice(0, 28) },
     })
-      .then(async (response) => {
-        if (!response.ok) throw new Error('Threat-intel stream is unavailable.');
-        return response.json() as Promise<IntelPayload>;
-      })
       .then((payload) => {
         setIntel({
           status: payload.status ?? 'watch',

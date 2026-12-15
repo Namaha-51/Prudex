@@ -1,7 +1,7 @@
 'use client';
 
 import { Crosshair, GripHorizontal, Radar } from 'lucide-react';
-import type { CompetitorTier, GraphData } from '@/lib/storage';
+import type { CompetitorTier, GraphData } from '@/lib/types';
 
 type CompetitorForesightProps = { data: GraphData['competitor_foresight'] };
 type Competitor = GraphData['competitor_foresight']['named_competitors'][number];

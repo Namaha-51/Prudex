@@ -1,204 +1,60 @@
+// Board persistence: IndexedDB in this browser as a fast cache, and the Prudex
+// API (Postgres in production) as the copy that survives a cleared browser.
 import localforage from 'localforage';
+import { apiFetch } from '@/lib/api';
+import type { GraphData } from '@/lib/types';
 
-export type ChatMessage = { role: string; text: string };
+localforage.config({ name: 'Prudex', storeName: 'ephemeral_session_data' });
 
-// Configure IndexedDB database instance
-localforage.config({
-  name: 'Prudex',
-  storeName: 'ephemeral_session_data',
-});
+const ACTIVE_KEY = 'active_graph';
 
-export interface GraphData {
-  domain_physics: {
-    domain: 'QUICK_COMMERCE' | 'B2B_SAAS' | 'MARKETPLACE' | 'HARDWARE_CAPEX' | 'DEEPTECH' | 'CONSUMER_SOCIAL' | 'HYPERLOCAL_LOGISTICS' | 'D2C_BRAND' | 'FINTECH' | 'HEALTHTECH' | 'EDTECH' | 'GENERAL_BUSINESS';
-    customer_mode: 'B2B' | 'B2C' | 'MULTI_SIDED';
-    business_model: string;
-    unit_economic_law: string;
-    primary_constraint: string;
-    friction_lenses: string[];
-    metric_lenses: string[];
-    competitor_lenses: string[];
-    forbidden_mechanics: string[];
-    classification_rationale: string;
-    sector?: string;
-    sector_label?: string;
-  };
-  nodes: Array<{
-    id: string;
-    node_title: string;
-    label: string;
-    node_verdict: string;
-    type: string;
-    node_type: 'core' | 'icp' | 'trade_off' | 'drop_off' | 'solution';
-    sentiment_type: 'red' | 'green';
-    node_status: 'GREEN' | 'RED' | 'GREY';
-    problem_statement: string;
-    summary: string;
-    metric?: string;
-    detailed_analysis: string;
-    persona_name?: string;
-    persona_type?: string;
-    persona_profiles: string[];
-    persona_context?: Record<string, string>;
-    persona_icon?: string;
-    first_person_sentiment?: string;
-    suggested_solution: string;
-    source_tag?: string;
-    level?: number;
-    // How many simulated panel voices raised this friction, e.g. "Flagged by 7/50 voices".
-    consensus_weight?: number;
-    consensus_label?: string;
-    evidence?: string[];
-  }>;
-  edges: Array<{
-    source: string;
-    target: string;
-    relationship: string;
-    injected?: boolean;
-    color?: string;
-  }>;
-  board_summary: {
-    investment_thesis: string;
-    zero_to_one_moves: Array<{
-      sequence: number;
-      methodology: 'ZERO_TO_ONE' | 'SHOE_DOG';
-      action: string;
-      operating_detail: string;
-      success_signal: string;
-      failure_trigger: string;
-    }>;
-    shoe_dog_execution: Array<{
-      sequence: number;
-      methodology: 'ZERO_TO_ONE' | 'SHOE_DOG';
-      action: string;
-      operating_detail: string;
-      success_signal: string;
-      failure_trigger: string;
-    }>;
-    metrics: Array<{
-      metric: string;
-      test_boundary: string;
-      cadence: string;
-      owner: string;
-      why_it_matters: string;
-    }>;
-    first_30_days: string[];
-    failure_conditions: string[];
-    capital_discipline: string;
-    core_kpis: string[];
-    hard_data_metrics: string[];
-    tactical_execution: string[];
-    mvp_definition?: string;
-    north_star_metric?: string;
-    cheat_sheet_notes?: string[];
-    // One step per top friction on the board; target_node_id is that node's id.
-    steps?: Array<{ target_node_id: string; concrete_action: string; validation_metric: string; timeframe: string }>;
-  };
-  market_sentiment: {
-    personas: Array<{
-      id: string;
-      name: string;
-      designation: string;
-      market_importance: string;
-      verdict: string;
-      sentiment: 'POSITIVE' | 'CYNICAL' | 'SKEPTICAL' | 'NEGATIVE' | 'NEUTRAL';
-      purchasing_power_tier: 'VALUE_CONSTRAINED' | 'MASS_MARKET' | 'ASPIRATIONAL' | 'AFFLUENT' | 'ENTERPRISE_BUDGET';
-      segment_type: 'CONSUMER' | 'B2B';
-      city: string;
-      state_or_region: string;
-      verdict_structure_id: string;
-      source: string;
-      segment?: string;
-      situation?: string;
-      current_workaround?: string;
-      current_spend?: string;
-      switching_trigger?: string;
-      deal_breaker?: string;
-      evidence_basis?: string;
-      personality_type?: string;
-      personality_trait?: string;
-      top_issue?: string;
-      would_win_me?: string;
-    }>;
-    consumer_responses: Array<{ persona: string; response: string; source: string }>;
-    market_precedents: MarketPrecedent[];
-  };
-  competitor_foresight: {
-    named_competitors: Array<{
-      name: string;
-      category: 'DIRECT' | 'INDIRECT' | 'LOCAL_ALTERNATIVE';
-      market: 'INDIA';
-      alternative_type: 'INDIAN_STARTUP' | 'LOCAL_WORKFLOW' | 'UNORGANISED_ALTERNATIVE' | 'GLOBAL_INCUMBENT';
-      competitive_pressure: string;
-      current_signal?: string;
-      recent_product_or_market_move: string;
-      india_relevance: string;
-      evidence_status: 'SOURCE_LINKED' | 'HYPOTHESIS';
-      evidence_source: string;
-      evidence_url: string;
-      tier?: CompetitorTier | '';
-      strength?: number | null;
-      what_it_does?: string;
-      matched_to_brief?: boolean;
-    }>;
-    market_grounding: Array<{
-      id: string;
-      source_family: 'YC' | 'INC42' | 'LOCAL_WORKFLOW' | 'FOUNDER_RESEARCH';
-      source_reference: string;
-      source_url: string;
-      claim_or_research_angle: string;
-      evidence_status: 'SOURCE_LINKED' | 'HYPOTHESIS';
-    }>;
-    incumbent_strength: number;
-    category_density: number;
-    saturation_index: number;
-    saturation_formula: string;
-    confidence?: number;
-    evidence_level?: 'low' | 'medium' | 'high';
-    evidence_note?: string;
-    sector?: string;
-    sector_label?: string;
-    durability?: { score: number; note: string };
-    timeline_plain?: { year_1: string; year_5: string; year_10_plus: string };
-    standout_wedge: string;
-    foresight_timeline: {
-      months_down_the_line: string;
-      years_down_the_line: string;
-      decades_down_the_line: string;
-    };
-  };
-  warnings?: string[];
-  prompt?: string;
+type BoardSummary = { id: string; title: string; created_at: string; updated_at: string };
+
+export const newBoardId = (): string => crypto.randomUUID();
+
+function boardTitle(graph: GraphData): string {
+  try {
+    const concept = JSON.parse(graph.prompt ?? '{}')?.business_simulation?.concept;
+    if (typeof concept === 'string' && concept.trim()) return concept.trim().slice(0, 200);
+  } catch { /* prompt is not JSON */ }
+  return 'Untitled board';
 }
 
-/** A market note copied from one real company in the YC or Wikidata corpus. */
-export type MarketPrecedent = {
-  case_id: string;
-  title: string;
-  insight: string;
-  source: string;
-  source_type: 'YC' | 'Wikidata';
-  source_url: string;
-};
-
-export type CompetitorTier = 'MNC_INCUMBENT' | 'TRADITIONAL_BUSINESS' | 'LOCAL_HABIT' | 'STARTUP';
-
-export const saveSessionGraph = async (data: GraphData): Promise<void> => {
-  await localforage.setItem('active_graph', data);
-};
-
-export const getSessionGraph = async (): Promise<GraphData | null> => {
-  return await localforage.getItem<GraphData>('active_graph');
-};
-
-export const saveChatHistory = async (nodeId: string, messages: ChatMessage[]): Promise<void> => {
-  await localforage.setItem(`chat_${nodeId}`, messages);
-};
-
-// The core PM Hook feature: Complete, unrecoverable local session wipe
-export const nukeSession = async (): Promise<void> => {
-  await localforage.clear();
-  if (typeof window !== 'undefined') {
-    window.location.reload();
+/** Cache the board locally, then save it to the API. A failed upload is logged and retried on the next save. */
+export const saveSessionGraph = async (graph: GraphData): Promise<void> => {
+  await localforage.setItem(ACTIVE_KEY, graph);
+  if (!graph.board_id) return;
+  try {
+    await apiFetch<BoardSummary>(`boards/${graph.board_id}`, { method: 'PUT', body: { title: boardTitle(graph), graph } });
+  } catch (error) {
+    console.warn('Board saved in this browser only; the server copy failed.', error);
   }
+};
+
+/** The board to resume: this browser's cached copy, else the latest one saved to the API. */
+export const getSessionGraph = async (): Promise<GraphData | null> => {
+  const cached = await localforage.getItem<GraphData>(ACTIVE_KEY);
+  if (cached) return cached;
+  try {
+    const [latest] = await apiFetch<BoardSummary[]>('boards');
+    if (!latest) return null;
+    const graph = await apiFetch<GraphData>(`boards/${latest.id}`);
+    await localforage.setItem(ACTIVE_KEY, graph);
+    return graph;
+  } catch {
+    return null;
+  }
+};
+
+/** End the session: delete the board from the API and wipe this browser's copy. */
+export const nukeSession = async (boardId?: string): Promise<void> => {
+  if (boardId) {
+    try {
+      await apiFetch<void>(`boards/${boardId}`, { method: 'DELETE' });
+    } catch (error) {
+      console.warn('Could not delete the server copy of this board.', error);
+    }
+  }
+  await localforage.clear();
+  if (typeof window !== 'undefined') window.location.reload();
 };

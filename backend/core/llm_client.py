@@ -6,11 +6,12 @@ PRUDEX_LLM_BASE_URL, PRUDEX_LLM_API_KEY, PRUDEX_MODEL.
 from __future__ import annotations
 
 import os
-from pathlib import Path
 import re
 import time
 
 import requests
+
+from core.settings import read_env_file as _env_file
 
 DEFAULT_BASE_URL = "https://api.groq.com/openai/v1"
 DEFAULT_MODEL = "openai/gpt-oss-120b"
@@ -19,20 +20,7 @@ MAX_ATTEMPTS = 6
 MAX_RETRY_WAIT = 30.0
 
 
-ENV_PATH = Path(__file__).resolve().parent.parent / ".env"  # backend/.env
 SETTING_KEYS = ("PRUDEX_LLM_BASE_URL", "PRUDEX_MODEL", "PRUDEX_LLM_API_KEY")
-
-
-def _env_file(path: Path = ENV_PATH) -> dict[str, str]:
-    """Read backend/.env on every call, so a newly pasted key works without a restart."""
-    values: dict[str, str] = {}
-    if path.is_file():
-        for line in path.read_text(encoding="utf-8").splitlines():
-            line = line.strip()
-            if line and not line.startswith("#") and "=" in line:
-                key, value = line.split("=", 1)
-                values[key.strip()] = value.strip().strip("\"'")
-    return values
 
 
 def _settings() -> tuple[str, str, str]:

@@ -1,7 +1,11 @@
-"""HTTP endpoints. Each handler validates input, calls one stage or the pipeline, and maps errors to HTTP codes."""
-from fastapi import APIRouter, HTTPException
+"""Model-calling endpoints. Each handler validates input, calls one stage or the pipeline, and maps errors to HTTP codes.
+
+Every route here spends model quota, so the whole router requires the API key.
+"""
+from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import JSONResponse
 
+from api.security import verify_api_key
 from core.brief import parse_structured_brief, sanitize_input
 from core.config import DOMAIN_RULES
 from core.schemas import ClarificationNeeded, GraphRequest, PlaybookUnavailable, LiveIntelRequest, LiveIntelResponse, MarketOracleRequest, NodeChatRequest, WarRoomPayload
@@ -12,12 +16,7 @@ from stages.chat import generate_live_intel, generate_market_oracle, persona_cha
 from stages.domain import domain_gate
 
 
-router = APIRouter()
-
-
-@router.get("/")
-def read_root():
-    return {"status": "Prudex API is active"}
+router = APIRouter(tags=["analysis"], dependencies=[Depends(verify_api_key)])
 
 
 @router.post("/api/generate-graph", response_model=WarRoomPayload)

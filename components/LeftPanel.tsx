@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from 'react';
 import { ChevronLeft, MessageSquareText, PanelLeftClose, PanelLeftOpen, Search, UsersRound } from 'lucide-react';
-import type { GraphData } from '@/lib/storage';
+import type { GraphData } from '@/lib/types';
 
 type MarketPersona = GraphData['market_sentiment']['personas'][number];
 

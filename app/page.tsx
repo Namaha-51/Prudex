@@ -3,7 +3,9 @@
 import { useEffect, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
 import { ArrowRight, Circle, GitBranchPlus, Loader2, MessageCircleMore, Network, Send, Trash2, Wrench, X } from 'lucide-react';
-import { nukeSession, saveSessionGraph, type GraphData } from '@/lib/storage';
+import { ApiError, apiFetch } from '@/lib/api';
+import { getSessionGraph, newBoardId, nukeSession, saveSessionGraph } from '@/lib/storage';
+import type { GraphData } from '@/lib/types';
 import AnimatedGridPattern from '@/components/AnimatedGridPattern';
 import LandingPage from '@/components/LandingPage';
 import MappingLoader from '@/components/MappingLoader';
@@ -111,14 +113,12 @@ export default function Home() {
   const generateGraph = async (input: SimulationFields, domainChoice?: string) => {
     const structuredBrief = createStructuredBrief(input); setFields(input); setRequestError(null); setClarification(null); setView('loading');
     try {
-      const response = await fetch('http://localhost:8000/api/generate-graph', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ prompt: structuredBrief, ...(domainChoice ? { domain_choice: domainChoice } : {}) }) });
-      if (!response.ok) { const body = await response.json().catch(() => null); throw new Error(typeof body?.detail === 'string' ? body.detail : `The local API returned ${response.status}.`); }
-      const body = await response.json();
+      const body = await apiFetch<GraphData | Clarification>('generate-graph', { body: { prompt: structuredBrief, ...(domainChoice ? { domain_choice: domainChoice } : {}) } });
       // Low confidence in the domain: the backend asks a fixed question instead of guessing.
-      if (body?.needs_input) { setClarification(body as Clarification); setView('questionnaire'); return; }
-      const generated: GraphData = body; const graphWithPrompt = { ...generated, prompt: structuredBrief };
+      if ('needs_input' in body && body.needs_input) { setClarification(body as Clarification); setView('questionnaire'); return; }
+      const graphWithPrompt: GraphData = { ...(body as GraphData), prompt: structuredBrief, board_id: newBoardId() };
       await saveSessionGraph(graphWithPrompt); setGraphData(graphWithPrompt); setAnalysisContext(structuredBrief); setChatMessages([]); setView('graph');
-    } catch (error) { setRequestError(error instanceof Error ? error.message : 'Prudex could not generate a map. Confirm the local API is running and retry.'); setView('questionnaire'); }
+    } catch (error) { setRequestError(error instanceof ApiError || error instanceof Error ? error.message : 'Prudex could not generate a map. Confirm the API is running and retry.'); setView('questionnaire'); }
   };
   const selectNode = (node: GraphData['nodes'][number], interaction: 'node' | 'persona') => {
     const canOpenPersonaChat = interaction === 'persona' && Boolean(node.persona_name && node.first_person_sentiment);
@@ -156,8 +156,7 @@ export default function Home() {
     const userMessage: ChatMessage = { id: `user-${Date.now()}`, role: 'user', text: chatInput.trim() }; const activeNode = selectedNode;
     setChatMessages((current) => [...current, userMessage]); setChatInput(''); setChatLoading(true);
     try {
-      const response = await fetch('http://localhost:8000/api/chat-node', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ node: activeNode, user_message: userMessage.text, idea: analysisContext, history: chatMessages.map(({ role, text }) => ({ role, text })) }) });
-      if (!response.ok) throw new Error('Unable to continue the analysis.'); const data = await response.json();
+      const data = await apiFetch<{ reply?: string }>('chat-node', { body: { node: activeNode, user_message: userMessage.text, idea: analysisContext, history: chatMessages.map(({ role, text }) => ({ role, text })) } });
       const reply = data.reply || 'No answer was returned for this signal.';
       setChatMessages((current) => [...current, { id: `assistant-${Date.now()}`, role: 'assistant', text: reply }]);
     } catch (error) { console.error(error); setChatMessages((current) => [...current, { id: `assistant-error-${Date.now()}`, role: 'assistant', text: 'The local model could not continue this thread. Please retry this question.' }]); } finally { setChatLoading(false); }
@@ -167,11 +166,16 @@ export default function Home() {
     const newNode: GraphData['nodes'][number] = { id: insightId, node_title: verdict, label: verdict, node_verdict: verdict, type: option.type, node_type: option.nodeType, sentiment_type: option.id === 'risk' ? 'red' : 'green', node_status: option.id === 'risk' ? 'RED' : option.id === 'validation' ? 'GREEN' : 'GREY', problem_statement: message.text, summary: message.text, metric: `[B] Connected from ${parent.node_title || parent.node_verdict || parent.label}.`, detailed_analysis: message.text, persona_name: parent.persona_name, persona_type: parent.persona_type, persona_profiles: parent.persona_profiles, persona_icon: parent.persona_icon, first_person_sentiment: parent.first_person_sentiment, suggested_solution: message.text, source_tag: 'Founder conversation', level: Math.min(4, Math.max(2, Number(parent.level ?? 3) + 1)) };
     setGraphData((current) => { if (!current) return current; const next: GraphData = { ...current, nodes: [...current.nodes, newNode], edges: [...current.edges, { source: parent.id, target: newNode.id, relationship: option.relationship, injected: true, color: option.color }] }; void saveSessionGraph(next); return next; }); setSelectedNode(newNode);
   };
-  const endSession = async () => { if (window.confirm('End this session and remove locally stored map data?')) await nukeSession(); };
+  const endSession = async () => { if (window.confirm('End this session and delete this map from this browser and the server?')) await nukeSession(graphData?.board_id); };
+  const resumeBoard = async () => {
+    const saved = await getSessionGraph();
+    if (!saved) { setRequestError('No saved board was found.'); openForm(); return; }
+    setGraphData(saved); setAnalysisContext(saved.prompt ?? ''); setSelectedNode(null); setChatMessages([]); setView('graph');
+  };
 
   return <main className="relative min-h-screen overflow-hidden bg-white font-sans text-[#111827]">
     <AnimatedGridPattern />
-    {(view === 'landing' || view === 'questionnaire') && <nav className="relative z-20 flex h-[76px] items-center justify-between border-b border-[#E5E7EB] bg-white/80 px-5 backdrop-blur-xl sm:px-10"><button type="button" onClick={() => setView('landing')} className="flex items-center gap-2.5 text-left"><LogoMark /><span className="text-lg font-semibold tracking-[-0.04em] text-black">Prudex</span></button><button type="button" onClick={openForm} className="inline-flex items-center gap-2 rounded-xl bg-black px-3.5 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-[#111827]">Start mapping <ArrowRight size={14} /></button></nav>}
+    {(view === 'landing' || view === 'questionnaire') && <nav className="relative z-20 flex h-[76px] items-center justify-between border-b border-[#E5E7EB] bg-white/80 px-5 backdrop-blur-xl sm:px-10"><button type="button" onClick={() => setView('landing')} className="flex items-center gap-2.5 text-left"><LogoMark /><span className="text-lg font-semibold tracking-[-0.04em] text-black">Prudex</span></button><div className="flex items-center gap-2"><button type="button" onClick={resumeBoard} className="rounded-xl border border-[#E5E7EB] bg-white px-3.5 py-2 text-xs font-bold text-zinc-700 transition hover:border-zinc-400 hover:text-black">Resume last board</button><button type="button" onClick={openForm} className="inline-flex items-center gap-2 rounded-xl bg-black px-3.5 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-[#111827]">Start mapping <ArrowRight size={14} /></button></div></nav>}
     {view === 'landing' && <LandingPage onStart={openForm} />}
     {view === 'questionnaire' && <SimulationForm fields={fields} error={requestError} clarification={clarification} onChoose={(domain) => generateGraph(fields, domain)} onBack={() => setView('landing')} onChange={(next) => { setFields(next); setClarification(null); }} onSubmit={(input) => generateGraph(input)} />}
     {view === 'loading' && <MappingLoader />}

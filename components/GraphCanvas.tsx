@@ -5,7 +5,7 @@ import { AlertTriangle, CircleUserRound, Crosshair } from 'lucide-react';
 import { drag } from 'd3-drag';
 import { select } from 'd3-selection';
 import { zoom, zoomIdentity } from 'd3-zoom';
-import type { GraphData as PrudexGraphData } from '@/lib/storage';
+import type { GraphData as PrudexGraphData } from '@/lib/types';
 import CompetitorForesight from '@/components/CompetitorForesight';
 
 interface GraphCanvasProps {
