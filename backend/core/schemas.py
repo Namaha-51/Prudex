@@ -90,6 +90,10 @@ class GraphNode(BaseModel):
     suggested_solution: str
     source_tag: str = "Established startup books"
     level: int
+    # How many panel voices raised this friction (0 = not tied to the panel), and their words.
+    consensus_weight: int = Field(default=0, ge=0)
+    consensus_label: str = ""
+    evidence: list[str] = Field(default_factory=list, max_length=3)
 
     @model_validator(mode="before")
     @classmethod
@@ -131,7 +135,7 @@ class GraphEdge(BaseModel):
 
 
 class FounderPlaybook(BaseModel):
-    """Dense founder operating plan with compact visual summaries."""
+    """Founder operating plan, written by the model for this board only (no template fallback)."""
 
     investment_thesis: str
     zero_to_one_moves: list["TacticalMove"] = Field(min_length=4, max_length=6)
@@ -146,34 +150,84 @@ class FounderPlaybook(BaseModel):
     mvp_definition: str = ""
     north_star_metric: str = ""
     cheat_sheet_notes: list[str] = Field(default_factory=list, max_length=6)
+    # One step per top-weighted friction on the board; target_node_id links the advice to that node.
+    steps: list["PlaybookStep"] = Field(min_length=3, max_length=5)
 
     @model_validator(mode="after")
-    def reject_raw_input_copy_paste(self, info: ValidationInfo) -> "FounderPlaybook":
-        """Force synthesized, numerical, non-repetitive founder guidance."""
-        context = info.context or {}
-        raw_fragments = context.get("raw_brief_fragments") or []
-        for value in [*self.tactical_execution, *self.core_kpis]:
-            if contains_raw_brief_substring(value, raw_fragments):
-                raise ValueError(
-                    "Raw input copy-pasting detected. You must SYNTHESIZE and ABSTRACT into professional metrics."
-                )
-        text_groups = (
-            self.core_kpis,
-            self.hard_data_metrics,
-            self.tactical_execution,
-            self.first_30_days,
-            self.failure_conditions,
-            [move.action for move in [*self.zero_to_one_moves, *self.shoe_dog_execution]],
-            [metric.test_boundary for metric in self.metrics],
-        )
-        if any(semantic_template_evasion_detected(group) for group in text_groups):
-            raise ValueError(SEMANTIC_TEMPLATE_EVASION_ERROR)
-        numeric_kpis = [*self.core_kpis, *self.hard_data_metrics, *[metric.test_boundary for metric in self.metrics]]
-        if any(not contains_explicit_numeric_benchmark(value) for value in numeric_kpis):
-            raise ValueError(
-                "FounderPlaybook KPIs must contain explicit numerical founder test thresholds, units, or time horizons."
-            )
+    def enforce_grounded_numeric_unbranded(self, info: ValidationInfo) -> "FounderPlaybook":
+        problems = [problem for key in type(self).model_fields for problem in playbook_field_problems(key, getattr(self, key), info.context or {})]
+        if problems:
+            raise ValueError(" ".join(problems))
         return self
+
+
+BRAND_PATTERN = re.compile(r"\bprudex\b", re.IGNORECASE)
+PLACEHOLDER_NUMBER_PATTERN = re.compile(r"\b[XNY]\s*(?:%|percent|days?|weeks?|months?|hours?)\b|\[[a-z _]+\]|\bTBD\b|\bX+\b", re.IGNORECASE)
+
+
+def _texts(value: object) -> list[str]:
+    if isinstance(value, BaseModel):
+        return _texts(value.model_dump())
+    if isinstance(value, dict):
+        return [text for item in value.values() for text in _texts(item)]
+    if isinstance(value, (list, tuple)):
+        return [text for item in value for text in _texts(item)]
+    return [value] if isinstance(value, str) else []
+
+
+def playbook_field_problems(key: str, value: object, context: dict) -> list[str]:
+    """Content rules for one playbook field. Used by the model validator and by the stage to keep
+    good fields from one attempt while re-asking only for the bad ones."""
+    problems: list[str] = []
+    texts = _texts(value)
+    if any(BRAND_PATTERN.search(text) for text in texts):
+        problems.append(f"{key}: never mention the tool's own name; advise the founder directly.")
+    if any(PLACEHOLDER_NUMBER_PATTERN.search(text) for text in texts):
+        problems.append(f"{key}: replace placeholder numbers (X%, N days, [metric]) with concrete founder test thresholds.")
+    raw_fragments = context.get("raw_brief_fragments") or []
+    if key in {"tactical_execution", "core_kpis"} and any(contains_raw_brief_substring(text, raw_fragments) for text in value):
+        problems.append(f"{key}: raw input copy-pasting detected; synthesize instead of quoting the brief.")
+    groups = {
+        "core_kpis": value, "hard_data_metrics": value, "tactical_execution": value, "first_30_days": value, "failure_conditions": value,
+        "zero_to_one_moves": [move.action for move in value] if key == "zero_to_one_moves" else None,
+        "shoe_dog_execution": [move.action for move in value] if key == "shoe_dog_execution" else None,
+        "metrics": [metric.test_boundary for metric in value] if key == "metrics" else None,
+    }
+    if key in groups and groups[key] is not None and semantic_template_evasion_detected(groups[key]):
+        problems.append(f"{key}: {SEMANTIC_TEMPLATE_EVASION_ERROR}")
+    numeric = (
+        list(value) if key in {"core_kpis", "hard_data_metrics"}
+        else [metric.test_boundary for metric in value] if key == "metrics"
+        else [text for step in value for text in (step.validation_metric, step.timeframe)] if key == "steps"
+        else []
+    )
+    if any(not contains_explicit_numeric_benchmark(text) for text in numeric):
+        problems.append(f"{key}: every threshold and timeframe needs an explicit number, unit, percentage, amount or time horizon.")
+    if key == "metrics":
+        names = [normalise_title_text(metric.metric) for metric in value]
+        if len(set(names)) != len(names):
+            problems.append("metrics: each metric must be measured once; merge or replace repeated metric names.")
+    if key == "steps":
+        targets = [step.target_node_id for step in value]
+        valid = set(context.get("valid_node_ids") or [])
+        if valid and not set(targets) <= valid:
+            problems.append(f"steps: target_node_id must be one of {sorted(valid)}.")
+        if len(set(targets)) != len(targets):
+            problems.append("steps: give each step a different target_node_id.")
+    return problems
+
+
+class PlaybookStep(BaseModel):
+    """One concrete move against one friction on the board."""
+
+    target_node_id: str
+    concrete_action: str = Field(min_length=20)
+    validation_metric: str = Field(min_length=8)
+    timeframe: str = Field(min_length=2)
+
+
+class PlaybookUnavailable(Exception):
+    """The model could not produce a valid playbook after every retry; the API answers 502."""
 
 
 class TacticalMove(BaseModel):
@@ -410,6 +464,35 @@ class DomainPhysics(BaseModel):
     # competitor_pool sector (e.g. AGRI_DAIRY) behind the domain, if any.
     sector: str = ""
     sector_label: str = ""
+
+
+class ExtractedMechanics(BaseModel):
+    """Pass 1: the atomic business mechanics of this pitch. Every board branch hangs off one of them."""
+
+    core_value_prop: str = Field(min_length=8, max_length=220)
+    target_buyer: str = Field(min_length=4, max_length=220)
+    acquisition_channel: str = Field(min_length=4, max_length=220)
+    monetization_mechanism: str = Field(min_length=3, max_length=220)
+    primary_operational_bottleneck: str = Field(min_length=8, max_length=220)
+    source: Literal["model", "brief"] = "model"
+
+    def as_prompt_dict(self) -> dict[str, str]:
+        return self.model_dump(exclude={"source"})
+
+
+class BoardBranch(BaseModel):
+    """Pass 2: one pillar branch (topic -> advantage -> friction), generated from the mechanics."""
+
+    pillar: Literal["Commercial Viability", "Customer Desirability", "Operational Feasibility"]
+    mechanic: Literal["core_value_prop", "target_buyer", "acquisition_channel", "monetization_mechanism", "primary_operational_bottleneck"]
+    objection_id: str = ""
+    blind_spot: str = ""
+    topic_title: str
+    advantage_title: str
+    friction_title: str
+    problem_statement: str = Field(min_length=30)
+    detailed_analysis: str = Field(min_length=30)
+    suggested_solution: list[str] | str
 
 
 class WarRoomPayload(BaseModel):

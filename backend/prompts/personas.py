@@ -7,7 +7,7 @@ from engines.case_engine import evidence_packet
 
 
 def segments_prompt(*, brief, cases, physics) -> str:
-    return f"""SYSTEM: You are Prudex's customer-segmentation stage. Return JSON only. Split the TARGET USER in the brief into exactly five concrete, mutually distinct segments of real people who would buy or block this product. Describe what they actually do today, not opinions about the idea (The Mom Test).
+    return f"""SYSTEM: You are the customer-segmentation stage of a business-validation tool. Return JSON only. Split the TARGET USER in the brief into exactly five concrete, mutually distinct segments of real people who would buy or block this product. Describe what they actually do today, not opinions about the idea (The Mom Test).
 
 BUSINESS BRIEF:
 {serialise_business_brief(brief)}

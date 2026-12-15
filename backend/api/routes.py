@@ -4,7 +4,7 @@ from fastapi.responses import JSONResponse
 
 from core.brief import parse_structured_brief, sanitize_input
 from core.config import DOMAIN_RULES
-from core.schemas import ClarificationNeeded, GraphRequest, LiveIntelRequest, LiveIntelResponse, MarketOracleRequest, NodeChatRequest, WarRoomPayload
+from core.schemas import ClarificationNeeded, GraphRequest, PlaybookUnavailable, LiveIntelRequest, LiveIntelResponse, MarketOracleRequest, NodeChatRequest, WarRoomPayload
 from core.validators import clean_text
 from engines.market_scoring import unclear_idea
 from pipeline import compile_war_room_payload
@@ -40,6 +40,9 @@ def generate_graph(req: GraphRequest) -> WarRoomPayload:
         return compile_war_room_payload(brief, raw_brief, domain_choice=choice, intent=intent)
     except ClarificationNeeded as question:
         return JSONResponse(question.payload)
+    except PlaybookUnavailable as error:
+        # No template fallback: tell the client to retry instead of showing canned advice.
+        raise HTTPException(status_code=502, detail=str(error)) from error
     except HTTPException:
         raise
     except Exception as error:

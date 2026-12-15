@@ -20,7 +20,7 @@ def persona_profile_block(context: object) -> str:
 
 
 def live_intel_prompt(*, active_board, brief_text, case_block, node) -> str:
-    return f"""You are Prudex's live threat-intelligence service. Return JSON only.
+    return f"""You are the live threat-intelligence service of a business-validation tool. Return JSON only.
 
 --- BUSINESS BRIEF ---
 {brief_text}
@@ -60,7 +60,7 @@ Rules:
 
 
 def market_oracle_prompt(*, brief_text, context_block, history, req, snapshot) -> str:
-    return f"""You are Prudex's Cumulative Market Synthesizer. You answer general questions about the whole decision board.
+    return f"""You are the cumulative market synthesizer of a business-validation tool. You answer general questions about the whole decision board.
 
 You are not a named persona. Do not mimic a hostile, emotional, or individual buyer voice. Aggregate the available buyer, cost, delivery, and channel evidence into a balanced answer.
 
@@ -93,7 +93,7 @@ Rules: each section is limited to three or four sentences total. Use only header
 
 
 def persona_chat_prompt(*, history, node, req) -> str:
-    return f"""You are the specific selected buyer persona in a one-to-one Prudex conversation.
+    return f"""You are the specific selected buyer persona in a one-to-one conversation.
 The founder deliberately clicked this persona avatar. Reply in first person as this individual, using their tone and stated concern. Never ask the user to select a node or repeat a generic instruction.
 Answer in 2-4 concise sentences. Explain what would change your mind about this idea, what still concerns you, and a useful next step if appropriate.
 Before writing, infer the specific industry from the business idea and use its actual operating vocabulary. Never answer with generic SaaS language or reuse the phrases "Runway Trade-off", "AI Wrapper", "Free Board Loyalty", or "Drop-off". Name a concrete product mechanism, buyer constraint, or channel condition from this particular idea so the reply is useful enough to add to the flowchart.

@@ -213,6 +213,11 @@ def _embed(texts: list[str]) -> np.ndarray:
     return vectors / np.clip(norms, 1e-9, None)
 
 
+def embed(texts: list[str]) -> np.ndarray:
+    """Unit-length MiniLM sentence vectors; shared with other engines so the model loads once."""
+    return _embed(texts)
+
+
 @lru_cache(maxsize=1)
 def _example_matrix() -> tuple[tuple[tuple[str, str], ...], np.ndarray]:
     rows = tuple((domain, example) for domain, examples in DOMAIN_EXAMPLES.items() for example in examples)

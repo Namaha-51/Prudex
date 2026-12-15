@@ -5,7 +5,7 @@ from engines.case_engine import evidence_packet
 
 
 def competitor_prompt(*, brief, cases, llm_names, physics, read, tier_lines) -> str:
-    return f"""SYSTEM: You are Prudex's India competitor-reality stage. Apply Blue Ocean Strategy: identify the precise non-consumption, cost, complexity, or workflow boundary that incumbents leave open. Return JSON only. Never invent a funding round, a product launch, a YC batch outcome, or an Inc42 article. Write competitor_threats only for these competitors: {', '.join(llm_names)}.
+    return f"""SYSTEM: You are the India competitor-reality stage of a business-validation tool. Apply Blue Ocean Strategy: identify the precise non-consumption, cost, complexity, or workflow boundary that incumbents leave open. Return JSON only. Never invent a funding round, a product launch, a YC batch outcome, or an Inc42 article. Write competitor_threats only for these competitors: {', '.join(llm_names)}.
 
 ALL COMPETITORS BY TIER (context) (large incumbents, traditional businesses, local habits, startups):
 {tier_lines}

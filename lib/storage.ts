@@ -45,6 +45,10 @@ export interface GraphData {
     suggested_solution: string;
     source_tag?: string;
     level?: number;
+    // How many simulated panel voices raised this friction, e.g. "Flagged by 7/50 voices".
+    consensus_weight?: number;
+    consensus_label?: string;
+    evidence?: string[];
   }>;
   edges: Array<{
     source: string;
@@ -87,6 +91,8 @@ export interface GraphData {
     mvp_definition?: string;
     north_star_metric?: string;
     cheat_sheet_notes?: string[];
+    // One step per top friction on the board; target_node_id is that node's id.
+    steps?: Array<{ target_node_id: string; concrete_action: string; validation_metric: string; timeframe: string }>;
   };
   market_sentiment: {
     personas: Array<{

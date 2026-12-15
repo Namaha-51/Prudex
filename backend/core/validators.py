@@ -286,3 +286,34 @@ def repair_prompt_suffix(validation_feedback: str) -> str:
     """Encode the retry as a follow-up turn inside the single prompt."""
     feedback = clean_text(validation_feedback, 1800)
     return f"\n\nUSER: {feedback}" if feedback else ""
+
+
+# --- Board node titles (issue a) ---------------------------------------------
+TITLE_STOPWORDS = frozenset(
+    "a an and are as at be by for from in into is it its of on or the their this to with without via per "
+    "than that over under across through risk risks issue issues problem problems challenge challenges".split()
+)
+
+
+def title_tokens(value: object) -> set[str]:
+    """Content words of a title, reduced to a 5-letter stem so 'farmers' matches 'farmer'."""
+    return {word[:5] for word in re.findall(r"[a-z0-9₹]+", str(value or "").lower()) if word not in TITLE_STOPWORDS and len(word) > 2}
+
+
+def compact_title(value: object, max_words: int, max_chars: int) -> str:
+    """A canvas-sized title from free text: first clause, at most max_words words and max_chars characters."""
+    words = re.sub(r"^(?:through|via|by|using|with)\s+", "", one_clause(value, 200), flags=re.I).split()[:max_words]
+    while words and (len(" ".join(words)) > max_chars or words[-1].lower().strip(",;:") in DANGLING_TAIL_WORDS | TITLE_STOPWORDS):
+        words.pop()
+    title = " ".join(words).strip(",;:- ")
+    return title[:1].upper() + title[1:]
+
+
+def node_title_problem(title: str, grounding_text: str, *, max_words: int, max_chars: int) -> str | None:
+    """Why a generated node title is unusable, or None. Titles must name this pitch's mechanics."""
+    words = title.split()
+    if not 2 <= len(words) <= max_words or len(title) > max_chars:
+        return f"title '{title}' must be 2-{max_words} words and at most {max_chars} characters"
+    if not title_tokens(title) & title_tokens(grounding_text):
+        return f"title '{title}' is generic; name a specific mechanic, buyer, channel or bottleneck from this pitch"
+    return None

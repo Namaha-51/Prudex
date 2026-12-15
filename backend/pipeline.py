@@ -1,16 +1,23 @@
-"""Runs the stages in order (domain, personas, competitors, board, playbook) with bounded self-healing retries."""
+"""Runs the stages: domain, then personas + competitors + mechanics in parallel, objection clustering, board, playbook.
+
+The board and playbook share bounded self-healing retries. A playbook that still fails after its own retries
+raises PlaybookUnavailable, which is not retried here (the API answers 502).
+"""
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 
 from pydantic import ValidationError
 
 from core.config import MAX_SELF_HEALING_ATTEMPTS
-from core.schemas import DomainPhysics, StructuredBusinessInput, WarRoomPayload
+from core.schemas import DomainPhysics, ExtractedMechanics, StructuredBusinessInput, WarRoomPayload
 from core.validators import validation_repair_message
 from engines.market_scoring import india_warning
 from stages.board import generate_friction_graph
 from stages.competitors import generate_competitor_foresight
 from stages.domain import classify_domain_physics
 from stages.evidence import real_case_precedents
+from stages.mechanics import extract_mechanics
+from stages.objections import objection_clusters
 from stages.personas import generate_icp_personas
 from stages.playbook import generate_founder_playbook
 
@@ -24,6 +31,8 @@ class WarRoomPipelineState:
     domain: DomainPhysics
     icps: list[dict] = field(default_factory=list)
     competitor_foresight: dict = field(default_factory=dict)
+    mechanics: ExtractedMechanics | None = None
+    objection_clusters: list[dict] = field(default_factory=list)
     friction_graph: dict = field(default_factory=dict)
     founder_playbook: dict = field(default_factory=dict)
 
@@ -42,8 +51,14 @@ def compile_war_room_payload(
     )
     state = WarRoomPipelineState(brief=brief, raw_brief=original, domain=physics)
     raw_fragments = [str(value) for value in original.model_dump().values()]
-    state.icps = generate_icp_personas(state.brief, state.domain)
-    state.competitor_foresight = generate_competitor_foresight(state.brief, state.domain)
+    # Personas, competitors and Pass-1 mechanics depend only on the brief and the domain,
+    # so they run concurrently; the board waits for all three.
+    with ThreadPoolExecutor(max_workers=3) as pool:
+        icps = pool.submit(generate_icp_personas, state.brief, state.domain)
+        competitors = pool.submit(generate_competitor_foresight, state.brief, state.domain)
+        mechanics = pool.submit(extract_mechanics, state.brief)
+        state.icps, state.competitor_foresight, state.mechanics = icps.result(), competitors.result(), mechanics.result()
+    state.objection_clusters = objection_clusters(state.icps)
     repair_feedback = ""
     last_error: Exception | None = None
 
@@ -57,6 +72,8 @@ def compile_war_room_payload(
                 state.icps,
                 state.competitor_foresight,
                 state.domain,
+                state.mechanics,
+                state.objection_clusters,
                 validation_feedback=repair_feedback,
                 max_attempts=1,
             )
@@ -85,7 +102,8 @@ def compile_war_room_payload(
                 "competitor_foresight": state.competitor_foresight,
                 "warnings": [notice for notice in (india_warning(original),) if notice],
             }
-            return WarRoomPayload.model_validate(payload, context={"raw_brief_fragments": raw_fragments})
+            red_ids = [node["id"] for node in state.friction_graph["nodes"] if node["level"] == 4]
+            return WarRoomPayload.model_validate(payload, context={"raw_brief_fragments": raw_fragments, "valid_node_ids": red_ids})
         except (ValidationError, ValueError) as error:
             last_error = error
             repair_feedback = validation_repair_message(error)

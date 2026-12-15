@@ -108,6 +108,46 @@ function wrapText(value: string, maxCharacters: number, maxLines: number) {
   return lines;
 }
 
+// Largest type size at which the whole title fits the card without an ellipsis.
+// Each step trades font size for characters per line, so long titles shrink
+// instead of overflowing into the card's footer or a neighbour.
+const TITLE_FITS = [
+  { fontSize: 26, lineHeight: 22, maxCharacters: 19, maxLines: 3 },
+  { fontSize: 22, lineHeight: 21, maxCharacters: 23, maxLines: 3 },
+  { fontSize: 19, lineHeight: 20, maxCharacters: 27, maxLines: 4 },
+] as const;
+
+function fitTitle(value: string) {
+  for (const fit of TITLE_FITS) {
+    const lines = wrapText(value, fit.maxCharacters, fit.maxLines);
+    if (!lines.some((line) => line.endsWith('…'))) return { ...fit, lines };
+  }
+  const last = TITLE_FITS[TITLE_FITS.length - 1];
+  return { ...last, lines: wrapText(value, last.maxCharacters, last.maxLines) };
+}
+
+// Room on each side of a card for the persona avatar that sits beside it.
+const CARD_GAP_X = 190;
+const CARD_GAP_Y = 120;
+
+// Deterministic collision pass: walk cards top-to-bottom, left-to-right and push
+// any card that overlaps an already placed one to the right of it. Tree rows
+// keep their height, so the hierarchy still reads top-down.
+function separateCards(coordinates: Map<string, BoardPosition>) {
+  const ids = [...coordinates.keys()].sort((a, b) => coordinates.get(a)!.y - coordinates.get(b)!.y || coordinates.get(a)!.x - coordinates.get(b)!.x);
+  const placed: BoardPosition[] = [];
+  ids.forEach((id) => {
+    const position = { ...coordinates.get(id)! };
+    for (let guard = 0; guard < ids.length; guard += 1) {
+      const blocker = placed.find((other) => Math.abs(other.y - position.y) < CARD_HEIGHT + CARD_GAP_Y && position.x < other.x + CARD_WIDTH + CARD_GAP_X && other.x < position.x + CARD_WIDTH + CARD_GAP_X);
+      if (!blocker) break;
+      position.x = blocker.x + CARD_WIDTH + CARD_GAP_X;
+    }
+    coordinates.set(id, position);
+    placed.push(position);
+  });
+}
+
 function equallySpaced(count: number, min: number, max: number) {
   if (count <= 1) return [(min + max) / 2];
   return Array.from({ length: count }, (_, index) => min + ((max - min) * index) / (count - 1));
@@ -157,7 +197,7 @@ function createBoard(data: PrudexGraphData): { nodes: BoardNode[]; links: BoardL
   sourceNodes.filter((node) => !coordinates.has(node.id)).forEach((node, index) => {
     const column = index % 5;
     const row = Math.floor(index / 5);
-    coordinates.set(node.id, { x: 320 + column * (CARD_WIDTH + TREE_DX * 0.34), y: 120 + TREE_DY * 2 + row * (CARD_HEIGHT + TREE_DY * 0.22) });
+    coordinates.set(node.id, { x: 320 + column * (CARD_WIDTH + TREE_DX * 0.34), y: 120 + TREE_DY * 4 + row * (CARD_HEIGHT + TREE_DY * 0.22) });
   });
 
   // Conversation additions are placed beside their active parent after the
@@ -174,6 +214,8 @@ function createBoard(data: PrudexGraphData): { nodes: BoardNode[]; links: BoardL
       y: sourcePosition.y + CARD_HEIGHT + 210 + Math.floor(index / 2) * 42,
     });
   });
+
+  separateCards(coordinates);
 
   const nodes: BoardNode[] = sourceNodes.map((node) => ({ ...node, ...coordinates.get(node.id)! }));
   const boardNodeById = new Map(nodes.map((node) => [node.id, node]));
@@ -262,7 +304,10 @@ export default function GraphCanvas({ data, selectedNodeId, onNodeClick }: Graph
     };
   }, [initialBoard, nodePositions, data.edges]);
   const summary = data.board_summary;
+  const nodeTitles = new Map(data.nodes.map((node) => [node.id, nodeVerdict(node)]));
+  const riskSteps = (summary.steps ?? []).map((step) => `${nodeTitles.get(step.target_node_id) ?? step.target_node_id}: ${step.concrete_action} Proof: ${step.validation_metric} (${step.timeframe}).`);
   const playbookSections = [
+    ...(riskSteps.length ? [{ title: 'RISK-LINKED NEXT STEPS', color: '#B91C1C', items: riskSteps }] : []),
     { title: 'CORE KPIs TO TRACK', color: '#4F46E5', items: summary.core_kpis },
     { title: 'HARD DATA METRICS & BENCHMARKS', color: '#A16207', items: summary.hard_data_metrics },
     { title: 'STEP-BY-STEP TACTICAL EXECUTION', color: '#15803D', items: summary.tactical_execution },
@@ -372,8 +417,9 @@ export default function GraphCanvas({ data, selectedNodeId, onNodeClick }: Graph
             const status = nodeStatus(node);
             const style = STATUS_STYLES[status];
             const selected = node.id === selectedNodeId;
-            const verdictLines = wrapText(nodeVerdict(node), 19, 3);
-            const textStartY = CARD_HEIGHT / 2 - ((verdictLines.length - 1) * 22) / 2 + 7;
+            const title = fitTitle(nodeVerdict(node));
+            const textStartY = CARD_HEIGHT / 2 - ((title.lines.length - 1) * title.lineHeight) / 2 + 7;
+            const consensus = status === 'RED' && (node.consensus_weight ?? 0) > 0 ? node.consensus_label || `Flagged by ${node.consensus_weight} voices` : '';
             const cardPath = organicCardPath(CARD_WIDTH, CARD_HEIGHT, node.id);
             return <g
               key={node.id}
@@ -390,9 +436,10 @@ export default function GraphCanvas({ data, selectedNodeId, onNodeClick }: Graph
               <path d={cardPath} fill={style.surface} stroke={style.border} strokeWidth={selected ? "3" : "1.5"} strokeLinejoin="round" filter="url(#card-shadow)" />
               <rect x="0" y="0" width="4" height={CARD_HEIGHT} rx="2" fill={style.accent} />
               <path d={`M 20 25 H ${CARD_WIDTH - 20}`} stroke={style.border} strokeOpacity="0.28" strokeWidth="1" />
-              <text x={CARD_WIDTH / 2} y={textStartY} textAnchor="middle" fill="#111827" fontFamily="Inter, ui-sans-serif, system-ui, sans-serif" fontSize="26" fontWeight="800" letterSpacing="-0.7">
-                {verdictLines.map((line, index) => <tspan key={`${line}-${index}`} x={CARD_WIDTH / 2} dy={index === 0 ? 0 : 22}>{line}</tspan>)}
+              <text x={CARD_WIDTH / 2} y={textStartY} textAnchor="middle" fill="#111827" fontFamily="Inter, ui-sans-serif, system-ui, sans-serif" fontSize={title.fontSize} fontWeight="800" letterSpacing="-0.7">
+                {title.lines.map((line, index) => <tspan key={`${line}-${index}`} x={CARD_WIDTH / 2} dy={index === 0 ? 0 : title.lineHeight}>{line}</tspan>)}
               </text>
+              {consensus ? <text x={CARD_WIDTH - 22} y="18" textAnchor="end" fill={style.accent} fontFamily="Inter, ui-sans-serif, system-ui, sans-serif" fontSize="10" fontWeight="800" letterSpacing="1">{consensus.toUpperCase()}</text> : null}
               <text x="22" y={CARD_HEIGHT - 21} fill={style.accent} fontFamily="Inter, ui-sans-serif, system-ui, sans-serif" fontSize="10" fontWeight="800" letterSpacing="1.25">{style.label}</text>
               <text x={CARD_WIDTH - 22} y={CARD_HEIGHT - 21} textAnchor="end" fill="#71717A" fontFamily="Inter, ui-sans-serif, system-ui, sans-serif" fontSize="9" fontWeight="800" letterSpacing="1">L{node.level} · {kind.replace('_', ' ').toUpperCase()}</text>
             </g>;
