@@ -1,5 +1,7 @@
+"""Parsing, sanitising and serialising the five-field business brief."""
 import json
 import re
+
 from fastapi import HTTPException
 from pydantic import ValidationError
 

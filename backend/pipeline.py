@@ -1,4 +1,6 @@
+"""Runs the stages in order (domain, personas, competitors, board, playbook) with bounded self-healing retries."""
 from dataclasses import dataclass, field
+
 from pydantic import ValidationError
 
 from core.config import MAX_SELF_HEALING_ATTEMPTS

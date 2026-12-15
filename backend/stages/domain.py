@@ -1,4 +1,4 @@
-import json
+"""Stage 0: the domain gate (ask or proceed) and the domain physics classifier."""
 import re
 
 from core import llm_stage
@@ -9,6 +9,7 @@ from core.validators import clean_text
 from engines import domain_intent
 from engines.competitor_pool import SECTOR_META
 from engines.market_scoring import TRADITIONAL_SECTORS, brief_quality, detect_sector
+from prompts.domain import domain_classifier_prompt, domain_vote_prompt
 
 
 def classify_domain_physics(
@@ -40,14 +41,7 @@ def classify_domain_physics(
             )
             if intent["level"] == "medium":
                 # The model only votes. If it disagrees with a middling pick, ask instead of guessing.
-                vote_prompt = f"""SYSTEM: Return JSON only. Which ONE of these domains best describes what this business builds and sells? Judge the product, not the customer's industry.
-
-BUSINESS BRIEF:
-{brief_text}
-
-DOMAINS: {json.dumps(domain_intent.DOMAIN_LABELS, ensure_ascii=False)}
-
-Return only {{"domain":"one key from DOMAINS"}}."""
+                vote_prompt = domain_vote_prompt(brief_text=brief_text)
                 vote = clean_text((llm_stage.stage_model_json("stage-0-vote", vote_prompt, num_predict=40, temperature=0.0) or {}).get("domain"), 40).upper()
                 if vote in DOMAIN_RULES and vote != detected:
                     raise ClarificationNeeded(domain_intent.clarifying_question(intent_fields or brief.model_dump(), intent, [detected, vote]))
@@ -99,17 +93,7 @@ Return only {{"domain":"one key from DOMAINS"}}."""
     if confidence == 0:
         consumer_signals = {"consumer", "shopper", "student", "household", "family", "individual", "gen", "parent"}
         heuristic_domain = "CONSUMER_SOCIAL" if consumer_signals & set(normalized.split()) else "GENERAL_BUSINESS"
-    prompt = f"""SYSTEM: You are Prudex's Domain Physics classifier. Return JSON only. Internally classify the business before analysing it. Do not apply generic E-commerce rules to every brief. If it is SaaS, focus on Churn & CAC Payback. If it is a Marketplace, focus on Liquidity & Supply constraints. If it is Hardware, focus on BOM & Supply Chain. The Competitors, Frictions, and Metrics MUST strictly obey the physical and economic laws of the classified domain.
-
-BUSINESS BRIEF:
-{brief_text}
-
-VALID DOMAINS: {', '.join(DOMAIN_RULES)}
-PYTHON EVIDENCE SCORES (a safety check, not a substitute for reasoning): {json.dumps(keyword_scores, ensure_ascii=False)}
-SECTOR MATCH: {sector or "none"}{" (traditional sector; maps to " + sector_domain + ")" if traditional_wins else ""}
-HEURISTIC FALLBACK: {heuristic_domain}
-
-Return only {{"domain":"one valid domain","classification_rationale":"one or two concrete sentences explaining the governing unit economics and constraint."}}. Do not invent a new domain."""
+    prompt = domain_classifier_prompt(brief_text=brief_text, heuristic_domain=heuristic_domain, keyword_scores=keyword_scores, sector=sector, sector_domain=sector_domain, traditional_wins=traditional_wins)
     response = llm_stage.stage_model_json("stage-0-domain", prompt, num_predict=400, temperature=0.08) or {}
     llm_domain = clean_text(response.get("domain"), 40).upper()
     # An LLM may break a lexical tie or classify an otherwise unseen brief, but

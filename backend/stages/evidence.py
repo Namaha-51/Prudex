@@ -1,3 +1,4 @@
+"""Real-company lookalike cases and citation checks shared by several stages."""
 import re
 
 from core.brief import serialise_business_brief

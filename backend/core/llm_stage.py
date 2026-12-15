@@ -1,4 +1,6 @@
+"""The single model call every stage goes through (stage_check stubs this function)."""
 import json
+
 import requests
 
 from core.llm_client import llm_json

@@ -1,5 +1,7 @@
-import json
+"""Board-side chat: live intel for a node, the market oracle, and persona chat."""
 from datetime import datetime, timezone
+import json
+
 from pydantic import ValidationError
 import requests
 
@@ -8,6 +10,7 @@ from core.llm_client import llm_json, llm_text
 from core.schemas import LiveIntelEvent, LiveIntelRequest, LiveIntelResponse, MarketOracleRequest, NodeChatRequest, StructuredBusinessInput
 from core.validators import clean_text, parse_llm_json
 from engines.case_engine import evidence_packet
+from prompts.chat import live_intel_prompt, market_oracle_prompt, persona_chat_prompt
 from stages.evidence import lookalike_cases
 
 
@@ -87,43 +90,7 @@ def generate_live_intel(req: LiveIntelRequest) -> LiveIntelResponse:
     # Ground the stream in real lookalike companies, not the generic persona KB.
     case_block = evidence_packet(lookalike_cases(brief)[:5])
 
-    prompt = f"""You are Prudex's live threat-intelligence service. Return JSON only.
-
---- BUSINESS BRIEF ---
-{brief_text}
-
---- ACTIVE NODE ---
-Verdict: {clean_text(node.get('node_verdict') or node.get('label'), 120)}
-Node type: {clean_text(node.get('node_type') or node.get('type'), 48)}
-Known signal: {clean_text(node.get('metric'), 420)}
-Analysis: {clean_text(node.get('detailed_analysis') or node.get('summary'), 900)}
-Persona: {clean_text(node.get('persona_name'), 100)} ({clean_text(node.get('persona_type'), 140)})
-Persona quote: {clean_text(node.get('first_person_sentiment'), 700)}
-
---- BOARD SNAPSHOT ---
-{active_board}
-
-{case_block}
-
-Produce exactly this object shape:
-{{
-  "status": "warning" | "watch" | "active",
-  "headline": "One direct, industry-specific sentence about the selected node.",
-  "events": [
-    {{"code": "SYS_WARN", "severity": "warning", "source": "YC directory [yc_id] or Prudex inference", "message": "A concrete market or execution warning tied to this node."}},
-    {{"code": "BUYER_SIGNAL", "severity": "watch", "source": "Simulated persona", "message": "A precise buyer reaction or channel condition."}}
-  ]
-}}
-
-Rules:
-- Return two or three events, never more. Every line must be concise enough for a live telemetry panel.
-- Use the selected node, its exact buyer, product mechanic, price, or channel. Do not write generic startup advice.
-- Treat the real company cases as precedent, not proof of causes. NEVER invent a competitor, funding round, statistic, failure count, or claim such as "three startups failed" unless it is explicitly supplied above.
-- Mark unverified concerns as a warning, watch, or condition; do not present speculation as market fact.
-- The selected persona's communication tone must influence the buyer signal, but write telemetry—not a long quote.
-- Every event MUST include a source: "YC directory [id]" when it rests on a supplied case, "Simulated persona" for buyer reactions, otherwise "Prudex inference". Never cite Reddit, Google, news, or a book: no such data was retrieved.
-- Ban the generic phrases "Runway Trade-off", "AI Wrapper", "Free Board Loyalty", and "Drop-off".
-"""
+    prompt = live_intel_prompt(active_board=active_board, brief_text=brief_text, case_block=case_block, node=node)
 
     try:
         reply_text = llm_json(prompt, max_tokens=420, temperature=0.25, timeout=(5, 35))
@@ -209,36 +176,8 @@ def generate_market_oracle(req: MarketOracleRequest) -> str:
         if isinstance(message, dict)
     )
     context_block = f"{evidence_packet(cases)}\n\n{panel_summary(req.graph)}"
-    prompt = f"""You are Prudex's Cumulative Market Synthesizer. You answer general questions about the whole decision board.
-
-You are not a named persona. Do not mimic a hostile, emotional, or individual buyer voice. Aggregate the available buyer, cost, delivery, and channel evidence into a balanced answer.
-
---- BUSINESS BRIEF ---
-{brief_text}
-
---- COMPLETE BOARD SNAPSHOT ---
-{board_snapshot(req.graph)}
-
---- RESEARCH CONTEXT ---
-{context_block}
-
-Conversation so far:
-{history or "No prior question."}
-
-Founder question: {clean_text(req.user_message, 1000)}
-
-Return Markdown only, in exactly this structure:
-### **What supports the case**
-- One to three concise bullets that name specific green board signals.
-
-### **What could block it**
-- One to three concise bullets that name specific red board frictions or missing proof.
-
-### **Decision**
-- One or two direct, concrete next decisions tied to the concept, buyer, price, or channel.
-
-Rules: each section is limited to three or four sentences total. Use only headers and bullets—no preamble, no conclusion, no essay paragraphs. Cite the board's actual node titles where useful; never invent market facts, statistics, competitors, or source material; do not use generic software phrases; do not ask the founder to pick a node; do not adopt any individual persona tone.
-"""
+    snapshot = board_snapshot(req.graph)
+    prompt = market_oracle_prompt(brief_text=brief_text, context_block=context_block, history=history, req=req, snapshot=snapshot)
     try:
         reply_text = llm_text(prompt, max_tokens=520, temperature=0.32, timeout=(5, 45))
         reply = clean_text(reply_text, 1800)
@@ -248,22 +187,6 @@ Rules: each section is limited to three or four sentences total. Use only header
         return fallback_market_oracle(req.graph, req.user_message)
 
 
-def persona_profile_block(context: object) -> str:
-    """Extra character facts for 50-panel personas; empty for older boards."""
-    if not isinstance(context, dict):
-        return ""
-    fields = (
-        ("Personality", "personality_type"), ("Temperament", "personality_trait"), ("Segment", "segment"),
-        ("Situation", "situation"), ("What you use today", "current_workaround"), ("What that costs you", "current_spend"),
-        ("Your main issue with this product", "top_issue"), ("What would win you over", "would_win_me"),
-        ("Your deal-breaker", "deal_breaker"), ("City", "city"),
-    )
-    lines = [f"{label}: {clean_text(context.get(key), 300)}" for label, key in fields if clean_text(context.get(key), 300)]
-    if not lines:
-        return ""
-    return "Your character (stay consistent with it; let the personality shape tone and priorities):\n" + "\n".join(lines) + "\nYou are a simulated customer. Never claim real purchase history or statistics beyond these facts.\n"
-
-
 def persona_chat_reply(req: NodeChatRequest) -> str:
     """One in-character reply from the persona the founder clicked on the board."""
     node = req.node
@@ -271,25 +194,6 @@ def persona_chat_reply(req: NodeChatRequest) -> str:
         f"{clean_text(message.get('role'), 12).title()}: {clean_text(message.get('text'), 500)}"
         for message in req.history[-8:] if isinstance(message, dict)
     )
-    system_prompt = f"""You are the specific selected buyer persona in a one-to-one Prudex conversation.
-The founder deliberately clicked this persona avatar. Reply in first person as this individual, using their tone and stated concern. Never ask the user to select a node or repeat a generic instruction.
-Answer in 2-4 concise sentences. Explain what would change your mind about this idea, what still concerns you, and a useful next step if appropriate.
-Before writing, infer the specific industry from the business idea and use its actual operating vocabulary. Never answer with generic SaaS language or reuse the phrases "Runway Trade-off", "AI Wrapper", "Free Board Loyalty", or "Drop-off". Name a concrete product mechanism, buyer constraint, or channel condition from this particular idea so the reply is useful enough to add to the flowchart.
-
-Original business idea: {clean_text(req.idea, 600)}
-Active map point: {clean_text(node.get('label'), 80)}
-Selected persona: {clean_text(node.get('persona_name'), 100)} ({clean_text(node.get('persona_type'), 140)})
-Persona's original voice: {clean_text(node.get('first_person_sentiment'), 700)}
-{persona_profile_block(node.get('persona_context'))}Type: {clean_text(node.get('type'), 32)}
-Hierarchy level: {clean_text(node.get('level'), 4)}
-Data stamp: {clean_text(node.get('metric'), 120)}
-Brief: {clean_text(node.get('summary'), 500)}
-Detailed analysis: {clean_text(node.get('detailed_analysis'), 1400)}
-
-Conversation so far:
-{history or "The user has just opened this point."}
-
-User's follow-up: {clean_text(req.user_message, 800)}
-"""
+    system_prompt = persona_chat_prompt(history=history, node=node, req=req)
     reply_text = llm_text(system_prompt, max_tokens=700, temperature=0.6, timeout=(5, 60))
     return clean_text(reply_text, 1800) or "I could not generate a response for this point."

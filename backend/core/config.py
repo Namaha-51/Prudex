@@ -1,3 +1,4 @@
+"""Static tables the stages read: domain rules and keywords, numeric benchmarks, panel name pools, retry limits."""
 from engines.competitor_pool import HABIT as TIER_HABIT, MNC as TIER_MNC, STARTUP as TIER_STARTUP, TRAD as TIER_TRAD
 
 

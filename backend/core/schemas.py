@@ -1,6 +1,8 @@
+"""Pydantic request, response and board models, including the cross-node checks on the final payload."""
 import re
-from pydantic import BaseModel, Field, ValidationInfo, model_validator
 from typing import Literal
+
+from pydantic import BaseModel, Field, ValidationInfo, model_validator
 
 from core.validators import SEMANTIC_TEMPLATE_EVASION_ERROR, contains_banned_semantic_template, contains_explicit_numeric_benchmark, contains_raw_brief_substring, normalise_solution_text, normalise_title_text, repeated_terminal_suffix_detected, semantic_atoms, semantic_template_evasion_detected, serialise_suggested_solution, solution_steps, solutions_share_boilerplate
 

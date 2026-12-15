@@ -1,13 +1,14 @@
+"""Stage 2: India competitor reality, saturation and the standout wedge."""
 import re
 
 from core import llm_stage
-from core.brief import serialise_business_brief
 from core.config import TIER_ALTERNATIVE_TYPE
 from core.schemas import DomainPhysics, StructuredBusinessInput
 from core.validators import clean_text, contains_banned_semantic_template, one_clause, semantic_atoms, semantic_template_evasion_detected
-from engines.case_engine import CaseMatch, evidence_packet
+from engines.case_engine import CaseMatch
 from engines.competitor_pool import HABIT as TIER_HABIT, MNC as TIER_MNC, STARTUP as TIER_STARTUP, TIERS as COMPETITOR_TIERS, TRAD as TIER_TRAD
 from engines.market_scoring import TIER_LABELS, market_read
+from prompts.competitors import competitor_prompt
 from stages.evidence import lookalike_cases
 
 
@@ -159,25 +160,7 @@ def generate_competitor_foresight(brief: StructuredBusinessInput, physics: Domai
         f"- {TIER_LABELS[tier]}: " + ", ".join(row["name"] for row in read["tiers"][tier])
         for tier in COMPETITOR_TIERS
     )
-    prompt = f"""SYSTEM: You are Prudex's India competitor-reality stage. Apply Blue Ocean Strategy: identify the precise non-consumption, cost, complexity, or workflow boundary that incumbents leave open. Return JSON only. Never invent a funding round, a product launch, a YC batch outcome, or an Inc42 article. Write competitor_threats only for these competitors: {', '.join(llm_names)}.
-
-ALL COMPETITORS BY TIER (context) (large incumbents, traditional businesses, local habits, startups):
-{tier_lines}
-
-{evidence_packet(cases)}
-Use the shut-down and acquired cases as precedent: say what the brief shares with them and what it does differently. Ground the standout_wedge and the timeline in these cases, citing [id].
-
-NATURAL-SYNTHESIS RULE (NON-NEGOTIABLE): You are an elite VC. Your output MUST flow naturally. DO NOT awkwardly copy-paste phrases or full sentences into the middle of other sentences. SYNTHESIZE your thoughts. A competitor threat, relevance note, and current signal must each add different information.
-
-BUSINESS BRIEF:
-{serialise_business_brief(brief)}
-
-DOMAIN PHYSICS (immutable):
-{physics.model_dump_json()}
-
-COMPUTED MARKET PRESSURE (immutable): {read['saturation_formula']} Evidence level: {read['evidence_level']}. {read['evidence_note']}
-
-Return {{"competitor_threats":[{{"name":"one supplied competitor","competitive_pressure":"unique 1-2 sentence plain analysis of its actual business model and the precise threat","current_signal":"one concise natural-English sentence telling the founder what to verify in the field"}}],"standout_wedge":"one microscopic exploitable gap consistent with the domain physics","months_down_the_line":"specific near-term outcome","years_down_the_line":"specific medium-term outcome","decades_down_the_line":"durable long-term outcome"}}. Cover each of these once: {', '.join(llm_names)}. Keep every string short. If the evidence level is low, say plainly that the market picture is uncertain. Ban generic filler and unverified claims of a recent release. No phrase such as 'AI-powered differentiation'."""
+    prompt = competitor_prompt(brief=brief, cases=cases, llm_names=llm_names, physics=physics, read=read, tier_lines=tier_lines)
     result = llm_stage.stage_model_json("stage-2-competitor", prompt, num_predict=1600, temperature=0.28)
     if result is None:
         # The model sometimes breaks the JSON mid-string; one cooler retry usually parses.

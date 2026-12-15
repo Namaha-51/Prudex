@@ -14,6 +14,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from api.routes import router
 from core.llm_client import describe as describe_llm
 
+
 app = FastAPI()
 print(f"LLM: {describe_llm()}")
 
