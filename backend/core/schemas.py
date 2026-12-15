@@ -284,10 +284,15 @@ class IndianPersona(BaseModel):
     would_win_me: str = ""
 
 
-class RedditInsight(BaseModel):
-    thread: str
+class MarketPrecedent(BaseModel):
+    """A market note copied from one real company in the corpus, never written by the model."""
+
+    case_id: str
+    title: str
     insight: str
     source: str
+    source_type: Literal["YC", "Wikidata"]
+    source_url: str = ""
 
 
 class MarketSentiment(BaseModel):
@@ -295,7 +300,8 @@ class MarketSentiment(BaseModel):
 
     personas: list[IndianPersona] = Field(min_length=10, max_length=60)
     consumer_responses: list[SentimentResponse] = Field(min_length=10, max_length=60)
-    reddit_insights: list[RedditInsight] = Field(default_factory=list, min_length=3, max_length=6)
+    # Empty when the corpus has no close lookalike: no filler notes are invented.
+    market_precedents: list[MarketPrecedent] = Field(default_factory=list, max_length=6)
 
     @model_validator(mode="after")
     def enforce_market_simulator_diversity(self) -> "MarketSentiment":

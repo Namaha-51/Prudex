@@ -59,6 +59,16 @@ OUTCOME_LABEL = {
     "Public": "public",
     "Active": "still operating",
 }
+# Where a case comes from, read from its id prefix (yc_N = YC directory, wd_QN = Wikidata).
+SOURCE_TYPE_BY_PREFIX = {"yc_": "YC", "wd_": "Wikidata"}
+
+
+def source_type_for(case_id: str) -> str:
+    """'YC' or 'Wikidata' for a corpus id; raises on an id from no known source."""
+    for prefix, source_type in SOURCE_TYPE_BY_PREFIX.items():
+        if case_id.startswith(prefix):
+            return source_type
+    raise ValueError(f"Case id {case_id!r} comes from no known corpus source.")
 
 
 @dataclass(frozen=True)

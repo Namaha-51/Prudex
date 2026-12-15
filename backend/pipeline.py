@@ -15,7 +15,7 @@ from engines.market_scoring import india_warning
 from stages.board import generate_friction_graph
 from stages.competitors import generate_competitor_foresight
 from stages.domain import classify_domain_physics
-from stages.evidence import real_case_precedents
+from stages.evidence import market_precedents
 from stages.mechanics import extract_mechanics
 from stages.objections import objection_clusters
 from stages.personas import generate_icp_personas
@@ -86,9 +86,8 @@ def compile_war_room_payload(
                 raw_fragments,
                 validation_feedback=repair_feedback,
             )
-            # These used to be model-written "Reddit" notes with no Reddit data
-            # behind them. They are now factual precedents from real companies.
-            insights = real_case_precedents(state.competitor_foresight)
+            # Factual notes copied from the closest real companies; empty when none is close.
+            precedents = market_precedents(state.competitor_foresight)
             payload = {
                 "domain_physics": state.domain.model_dump(),
                 "nodes": state.friction_graph["nodes"],
@@ -97,7 +96,7 @@ def compile_war_room_payload(
                 "market_sentiment": {
                     "personas": state.icps,
                     "consumer_responses": [{"persona": item["name"], "response": item["verdict"], "source": item["source"]} for item in state.icps],
-                    "reddit_insights": insights,
+                    "market_precedents": precedents,
                 },
                 "competitor_foresight": state.competitor_foresight,
                 "warnings": [notice for notice in (india_warning(original),) if notice],

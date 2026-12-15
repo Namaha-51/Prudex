@@ -121,7 +121,7 @@ export interface GraphData {
       would_win_me?: string;
     }>;
     consumer_responses: Array<{ persona: string; response: string; source: string }>;
-    reddit_insights: Array<{ thread: string; insight: string; source: string }>;
+    market_precedents: MarketPrecedent[];
   };
   competitor_foresight: {
     named_competitors: Array<{
@@ -170,6 +170,16 @@ export interface GraphData {
   warnings?: string[];
   prompt?: string;
 }
+
+/** A market note copied from one real company in the YC or Wikidata corpus. */
+export type MarketPrecedent = {
+  case_id: string;
+  title: string;
+  insight: string;
+  source: string;
+  source_type: 'YC' | 'Wikidata';
+  source_url: string;
+};
 
 export type CompetitorTier = 'MNC_INCUMBENT' | 'TRADITIONAL_BUSINESS' | 'LOCAL_HABIT' | 'STARTUP';
 

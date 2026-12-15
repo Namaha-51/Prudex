@@ -357,7 +357,7 @@ def _generate_friction_graph_once(
                 {"source": advantage_id, "target": friction_id, "relationship": "exposes ground friction"},
             ))
     unique_titles([node for node in nodes if node["level"] > 1])
-    graph = {"nodes": nodes, "edges": edges, "reddit_insights": []}
+    graph = {"nodes": nodes, "edges": edges}
     validate_stage_friction_graph(graph, icps)
     return graph
 
