@@ -1,4 +1,5 @@
 """Real-company lookalike cases and citation checks shared by several stages."""
+from dataclasses import fields
 import re
 
 from core.brief import serialise_business_brief
@@ -48,7 +49,9 @@ def market_precedents(competitor_foresight: dict, limit: int = 6) -> list[dict]:
 
 
 def real_case_block(competitor_foresight: dict) -> str:
-    cases = [CaseMatch(**case) for case in competitor_foresight.get("real_cases") or []]
+    known = {field.name for field in fields(CaseMatch)}
+    cases = [CaseMatch(**{key: value for key, value in case.items() if key in known})
+             for case in competitor_foresight.get("real_cases") or []]
     return evidence_packet(cases)
 
 

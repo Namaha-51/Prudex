@@ -4,6 +4,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field, ValidationInfo, model_validator
 
+from engines.case_engine import source_type_for
 from core.validators import SEMANTIC_TEMPLATE_EVASION_ERROR, contains_banned_semantic_template, contains_explicit_numeric_benchmark, contains_raw_brief_substring, normalise_solution_text, normalise_title_text, repeated_terminal_suffix_detected, semantic_atoms, semantic_template_evasion_detected, serialise_suggested_solution, solution_steps, solutions_share_boilerplate
 
 
@@ -398,6 +399,37 @@ class ForesightTimeline(BaseModel):
     decades_down_the_line: str
 
 
+class RealCase(BaseModel):
+    """One real company from the corpus that resembles the idea (engines/case_engine.CaseMatch)."""
+
+    id: str
+    name: str
+    one_liner: str = ""
+    description: str = ""
+    status: Literal["Active", "Acquired", "Inactive", "Public"]
+    outcome: str
+    batch: str = ""
+    launched_year: int | None = None
+    industry: str = ""
+    subindustry: str = ""
+    regions: list[str] = Field(default_factory=list)
+    team_size: int | None = None
+    website: str = ""
+    source_url: str = ""
+    similarity: float = Field(ge=-1.0, le=1.0)
+    source: str
+    source_kind: Literal["startup", "established"] = "startup"
+    source_type: Literal["YC", "Wikidata"]
+
+    @model_validator(mode="before")
+    @classmethod
+    def derive_source_type(cls, value):
+        # The source is read from the corpus id, never taken from model output.
+        if isinstance(value, dict) and value.get("id"):
+            value = {**value, "source_type": source_type_for(str(value["id"]))}
+        return value
+
+
 class CompetitorForesight(BaseModel):
     """The standalone, deliberately blunt competitive outlook for the board."""
 
@@ -410,7 +442,7 @@ class CompetitorForesight(BaseModel):
     standout_wedge: str
     foresight_timeline: ForesightTimeline
     # Closest real companies (YC startups + Wikidata businesses) with factual outcomes and links.
-    real_cases: list[dict] = Field(default_factory=list)
+    real_cases: list[RealCase] = Field(default_factory=list)
     # How much to trust the scores above, computed from this brief's evidence
     # (market_scoring.compute_scores). Unknown evidence defaults to low.
     confidence: int = Field(default=20, ge=0, le=100)

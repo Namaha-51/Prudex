@@ -148,6 +148,8 @@ export interface GraphData {
     confidence?: number;
     evidence_level?: 'low' | 'medium' | 'high';
     evidence_note?: string;
+    /** Closest real companies (YC startups and Wikidata businesses), closest first. */
+    real_cases?: RealCase[];
     sector?: string;
     sector_label?: string;
     durability?: { score: number; note: string };
@@ -164,6 +166,26 @@ export interface GraphData {
   /** Set by the client when the board is first generated; the key it is saved under. */
   board_id?: string;
 }
+
+/** One real company from the corpus that resembles the idea (backend RealCase). */
+export type RealCase = {
+  id: string;
+  name: string;
+  one_liner: string;
+  description: string;
+  status: 'Active' | 'Acquired' | 'Inactive' | 'Public';
+  outcome: string;
+  batch: string;
+  launched_year: number | null;
+  industry: string;
+  regions: string[];
+  website: string;
+  source_url: string;
+  similarity: number;
+  source: string;
+  source_kind: 'startup' | 'established';
+  source_type: 'YC' | 'Wikidata';
+};
 
 /** A market note copied from one real company in the YC or Wikidata corpus. */
 export type MarketPrecedent = {
