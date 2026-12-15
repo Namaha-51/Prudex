@@ -3,7 +3,7 @@ from concurrent.futures import ThreadPoolExecutor
 import re
 
 from core import llm_stage
-from core.config import ALL_SENTIMENTS, CITY_ALIASES, ICP_MARKETS, OBJECTOR_SENTIMENTS, OPEN_SENTIMENTS, PANEL_GIVEN_NAMES, PANEL_SOURCE, PANEL_SURNAMES, PERSONALITY_TYPES, PERSONA_TIERS
+from core.config import ALL_SENTIMENTS, CITY_ALIASES, EXTRA_BRIEF_CITIES, ICP_MARKETS, OBJECTOR_SENTIMENTS, OPEN_SENTIMENTS, PANEL_GIVEN_NAMES, PANEL_SOURCE, PANEL_SURNAMES, PERSONALITY_TYPES, PERSONA_TIERS
 from core.schemas import DomainPhysics, StructuredBusinessInput
 from core.validators import clean_text, normalise_title_text
 from engines.case_engine import CaseMatch
@@ -14,7 +14,7 @@ from stages.evidence import lookalike_cases
 def brief_markets(brief: StructuredBusinessInput) -> list[tuple[str, str]]:
     """Cities named in the brief; personas stay there instead of touring India."""
     text = " ".join(brief.model_dump().values()).lower()
-    regions = dict(ICP_MARKETS)
+    regions = {**dict(ICP_MARKETS), **dict(EXTRA_BRIEF_CITIES)}
     found: list[str] = []
     for city in regions:
         if city.lower() in text and city not in found:
@@ -61,7 +61,7 @@ def normalise_segments(value: object, brief: StructuredBusinessInput, physics: D
         if len(label) < 4 or len(workaround) < 8 or len(deal_breaker) < 8 or label.lower() in labels:
             continue
         basis = clean_text(item.get("basis"), 200)
-        cited = set(re.findall(r"yc_\d+", basis))
+        cited = set(re.findall(r"yc_\d+|wd_Q\d+", basis))
         if cited - case_ids:  # a citation to a case we never supplied is invented
             basis = "assumption"
         tier = clean_text(item.get("purchasing_power_tier"), 30).upper()
@@ -93,7 +93,7 @@ def normalise_segments(value: object, brief: StructuredBusinessInput, physics: D
 def generate_segments(brief: StructuredBusinessInput, physics: DomainPhysics, cases: list[CaseMatch]) -> list[dict]:
     """STAGE 1a — split the brief's target user into five concrete buying segments."""
     prompt = segments_prompt(brief=brief, cases=cases, physics=physics)
-    result = llm_stage.stage_model_json("stage-1a-segments", prompt, num_predict=1400, temperature=0.3) or {}
+    result = llm_stage.stage_model_json("stage-1a-segments", prompt, num_predict=1400, temperature=0.3, read_timeout=240) or {}
     return normalise_segments(result.get("segments"), brief, physics, {case.id for case in cases})
 
 

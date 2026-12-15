@@ -349,7 +349,7 @@ class CompetitorForesight(BaseModel):
     saturation_formula: str
     standout_wedge: str
     foresight_timeline: ForesightTimeline
-    # Closest real companies (YC directory) with factual outcomes and links.
+    # Closest real companies (YC startups + Wikidata businesses) with factual outcomes and links.
     real_cases: list[dict] = Field(default_factory=list)
     # How much to trust the scores above, computed from this brief's evidence
     # (market_scoring.compute_scores). Unknown evidence defaults to low.

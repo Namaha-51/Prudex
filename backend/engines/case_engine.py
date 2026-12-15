@@ -29,12 +29,17 @@ except ImportError:
     ONNXMiniLM_L6_V2 = None
 
 BASE_DIR = Path(__file__).resolve().parent.parent  # backend/
-COMPANIES_PATH = BASE_DIR / "knowledge_base" / "companies.json"
+KNOWLEDGE_DIR = BASE_DIR / "knowledge_base"
+# companies.json = YC startups; companies_*.json = other sources (e.g. Wikidata).
+COMPANIES_PATH = KNOWLEDGE_DIR / "companies.json"
 VECTOR_STORE_DIR = BASE_DIR / ".prudex_chroma"
 EMBEDDING_CACHE_DIR = VECTOR_STORE_DIR / "embedding_model"
-COLLECTION_NAME = "prudex_companies_v1"
+COLLECTION_NAME = "prudex_companies_v2"
 UPSERT_BATCH = 500
-CANDIDATE_POOL = 60
+# Larger pool now that the corpus holds established businesses as well as startups.
+CANDIDATE_POOL = 150
+# When enough established businesses clear the threshold, show at least this many.
+MIN_ESTABLISHED = 3
 # Cosine similarity below this is "same vocabulary, different business".
 MIN_SIMILARITY = 0.45
 # Lexical fallback (no chromadb): minimum shared words and overlap ratio.
@@ -73,18 +78,25 @@ class CaseMatch:
     website: str
     source_url: str
     similarity: float
+    source: str = "YC directory"
+    source_kind: str = "startup"  # "startup" (YC) or "established" (Wikidata etc.)
 
     def to_dict(self) -> dict:
         return asdict(self)
 
     def evidence_line(self) -> str:
         """One-line citation the LLM can quote verbatim."""
-        year = f", launched {self.launched_year}" if self.launched_year else ""
         region = f", {self.regions[0]}" if self.regions else ""
-        return (
-            f"[{self.id}] {self.name} ({self.batch or 'YC'}{year}{region}; {self.outcome}): "
-            f"{self.one_liner or self.description[:200]}"
-        )
+        if self.source_kind == "startup":
+            label = self.batch or "YC"
+            year = f", launched {self.launched_year}" if self.launched_year else ""
+        else:
+            label = self.source.replace(" directory", "")
+            year = f", founded {self.launched_year}" if self.launched_year else ""
+        text = self.one_liner or self.description[:200]
+        if self.source_kind != "startup" and self.description:
+            text = f"{text}. {self.description[:160]}"
+        return f"[{self.id}] {self.name} ({label}{year}{region}; {self.outcome}): {text}"
 
 
 def _tokens(text: str) -> set[str]:
@@ -109,7 +121,20 @@ class CaseEngine:
             raise FileNotFoundError(
                 f"{COMPANIES_PATH} is missing. Run: python ingest/build_company_corpus.py"
             )
-        self.records: list[dict] = json.loads(COMPANIES_PATH.read_text(encoding="utf-8"))
+        self.records: list[dict] = []
+        seen: set[str] = set()
+        for path in sorted(KNOWLEDGE_DIR.glob("companies*.json")):
+            for record in json.loads(path.read_text(encoding="utf-8")):
+                if record.get("id") in seen:
+                    continue
+                record.setdefault("source", "YC directory")
+                record.setdefault("source_kind", "startup")
+                seen.add(record["id"])
+                self.records.append(record)
+        kinds: dict[str, int] = {}
+        for record in self.records:
+            kinds[record["source_kind"]] = kinds.get(record["source_kind"], 0) + 1
+        print(f"case_engine: {len(self.records)} companies loaded {kinds}")
         self.by_id = {r["id"]: r for r in self.records}
         self.token_index = {r["id"]: _tokens(_document(r)) for r in self.records}
         if chromadb is None:
@@ -127,19 +152,23 @@ class CaseEngine:
         collection = client.get_or_create_collection(
             name=COLLECTION_NAME,
             embedding_function=embedding_function,
-            metadata={"hnsw:space": "cosine", "description": "Real companies (YC directory)"},
+            metadata={"hnsw:space": "cosine", "description": "Real companies (YC directory + Wikidata)"},
         )
-        # Embedding ~6k records takes a minute or two on CPU, once.
+        # Embedding takes a while on CPU (~2 min per 6k records), once; later runs reuse it.
         if collection.count() < len(self.records):
             existing = set(collection.get(include=[])["ids"])
             missing = [r for r in self.records if r["id"] not in existing]
+            print(f"case_engine: embedding {len(missing)} companies into {COLLECTION_NAME} (one-time)")
             for start in range(0, len(missing), UPSERT_BATCH):
                 batch = missing[start:start + UPSERT_BATCH]
                 collection.upsert(
                     ids=[r["id"] for r in batch],
                     documents=[_document(r) for r in batch],
-                    metadatas=[{"status": r["status"]} for r in batch],
+                    metadatas=[{"status": r["status"], "source_kind": r["source_kind"]} for r in batch],
                 )
+                done = min(start + UPSERT_BATCH, len(missing))
+                if done % 5000 < UPSERT_BATCH or done == len(missing):
+                    print(f"case_engine: embedded {done}/{len(missing)}")
         return collection
 
     def _candidates(self, query: str) -> dict[str, float]:
@@ -188,6 +217,28 @@ class CaseEngine:
             extra_dead = [x for x in ranked[k:k * 3] if x[1]["status"] == "Inactive"][: min_dead - dead_in_pick]
             if extra_dead:
                 picked = picked[: k - len(extra_dead)] + extra_dead
+        # Not startup-only: if enough established businesses cleared the threshold,
+        # swap them in for the weakest startups. Never pads below the threshold
+        # (everything in `ranked` already passed it) and keeps the dead cases.
+        def established(item: tuple) -> bool:
+            return item[1].get("source_kind") != "startup"
+        have = sum(1 for item in picked if established(item))
+        pool = [item for item in ranked if established(item) and item not in picked]
+        if have < MIN_ESTABLISHED and have + len(pool) >= MIN_ESTABLISHED:
+            needed = MIN_ESTABLISHED - have
+            dead_now = sum(1 for _, r, _ in picked if r["status"] == "Inactive")
+            for victim in sorted(picked, key=lambda item: item[0]):  # weakest first
+                if needed == 0 or not pool:
+                    break
+                if established(victim):
+                    continue
+                if victim[1]["status"] == "Inactive" and dead_now <= min_dead and pool[0][1]["status"] != "Inactive":
+                    continue  # keep the minimum number of dead cases
+                replacement = pool.pop(0)
+                dead_now += (replacement[1]["status"] == "Inactive") - (victim[1]["status"] == "Inactive")
+                picked = [replacement if item is victim else item for item in picked]
+                needed -= 1
+            picked.sort(key=lambda item: item[0], reverse=True)
         return [self._to_match(record, sim) for _, record, sim in picked]
 
     @staticmethod
@@ -201,6 +252,8 @@ class CaseEngine:
             regions=record.get("regions") or [], team_size=record.get("team_size"),
             website=record.get("website", ""), source_url=record.get("source_url", ""),
             similarity=round(similarity, 3),
+            source=record.get("source", "YC directory"),
+            source_kind=record.get("source_kind", "startup"),
         )
 
 
@@ -208,12 +261,14 @@ def evidence_packet(matches: list[CaseMatch]) -> str:
     """Prompt block: numbered real cases the model must cite by [id]."""
     if not matches:
         return (
-            "REAL COMPANY CASES: no close analog in the YC corpus (it covers YC companies only, "
-            "so non-YC players may still exist). Say so plainly and mark every market claim as a hypothesis."
+            "REAL COMPANY CASES: no close analog in the company corpus (YC startups plus Wikidata "
+            "businesses; coverage is incomplete, so other players may still exist). Say so plainly and "
+            "mark every market claim as a hypothesis."
         )
     lines = "\n".join(m.evidence_line() for m in matches)
     return (
-        "REAL COMPANY CASES (YC directory; outcomes are factual status, not causes):\n"
+        "REAL COMPANY CASES (YC directory startups and Wikidata established/listed/defunct businesses; "
+        "outcomes are factual status, not causes):\n"
         f"{lines}\n"
         "Cite a case as [id] whenever a claim rests on it. Do not state why a company "
         "shut down unless the case text says so; say 'shut down, cause not recorded'."

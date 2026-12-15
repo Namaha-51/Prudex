@@ -114,7 +114,7 @@ def _generate_friction_graph_once(
         raise ValueError("Domain graph needs six CYNICAL, SKEPTICAL, or NEGATIVE ICPs for RED frictions.")
     repair_turn = repair_prompt_suffix(validation_feedback)
     prompt = friction_prompt(blueprint=blueprint, brief=brief, competitor_foresight=competitor_foresight, icps=icps, physics=physics, red_ids=red_ids, repair_turn=repair_turn)
-    enrichment = llm_stage.stage_model_json("stage-3-friction", prompt, num_predict=1800, temperature=0.36) or {}
+    enrichment = llm_stage.stage_model_json("stage-3-friction", prompt, num_predict=1800, temperature=0.36, read_timeout=300) or {}
     # Validate each friction on its own: one weak entry falls back to the domain
     # template instead of discarding all six and forcing a full-pipeline retry.
     raw_enrichments: list[dict] = []
@@ -173,7 +173,7 @@ def _generate_friction_graph_once(
             "suggested_solution": candidate_solution,
             # Used to be a book name chosen by graph level. Now says where the claim came from.
             "source_tag": (
-                f"YC directory [{', '.join(cited)}]" if cited
+                f"Real company cases [{', '.join(cited)}]" if cited
                 else "Simulated persona + Prudex inference" if persona
                 else f"Prudex {physics.domain.replace('_', ' ').lower()} template"
             ),

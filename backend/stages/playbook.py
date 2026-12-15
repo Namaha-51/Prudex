@@ -197,7 +197,7 @@ def generate_founder_playbook(
     red_titles = [node["node_title"] for node in graph["nodes"] if node["level"] == 4]
     repair_turn = repair_prompt_suffix(validation_feedback)
     prompt = playbook_prompt(brief=brief, competitor_foresight=competitor_foresight, icps=icps, physics=physics, red_titles=red_titles, repair_turn=repair_turn)
-    result = llm_stage.stage_model_json("stage-4-playbook", prompt, num_predict=3200, temperature=0.3)
+    result = llm_stage.stage_model_json("stage-4-playbook", prompt, num_predict=3200, temperature=0.3, read_timeout=300)
     fallback = domain_playbook_fallback(physics)
     if not isinstance(result, dict):
         return fallback

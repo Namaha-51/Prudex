@@ -88,7 +88,8 @@ DOMAIN_KEYWORDS: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("FINTECH", ("fintech", "upi", "payment", "lending", "credit", "ledger", "invoice", "wallet", "insurance")),
     ("HEALTHTECH", ("healthtech", "health tech", "clinic", "patient", "doctor", "pharmacy", "medical")),
     ("EDTECH", ("edtech", "ed tech", "education", "learning", "tuition", "classroom", "student")),
-    ("D2C_BRAND", ("d2c", "direct to consumer", "consumer brand", "skincare", "fashion brand", "beauty brand")),
+    ("D2C_BRAND", ("d2c", "direct to consumer", "consumer brand", "skincare", "fashion brand", "beauty brand",
+                   "packaged", "dairy", "fmcg", "food brand", "paneer", "snack brand")),
     ("CONSUMER_SOCIAL", ("social network", "community app", "creator network", "social app", "feed", "friends", "consumer app", "gen z", "young professionals")),
     ("B2B_SAAS", ("saas", "b2b software", "enterprise software", "workflow software", "api platform", "software", "procurement", "approval workflow", "dashboard", "subscription software",
                     "bookkeeping", "accounting", "reconciliation", "tally", "erp", "crm", "per month", "smes", "automation")),
@@ -154,6 +155,13 @@ PANEL_SURNAMES = (
 
 CITY_ALIASES = {"bangalore": "Bengaluru", "gurgaon": "Delhi NCR", "gurugram": "Delhi NCR", "noida": "Delhi NCR",
                 "delhi": "Delhi NCR", "bombay": "Mumbai", "vizag": "Visakhapatnam"}
+# Cities recognised in a brief beyond ICP_MARKETS (kept separate so the legacy ICP pool is unchanged).
+EXTRA_BRIEF_CITIES = (
+    ("Nashik", "Maharashtra"), ("Ahmedabad", "Gujarat"), ("Chennai", "Tamil Nadu"), ("Kolkata", "West Bengal"),
+    ("Vadodara", "Gujarat"), ("Rajkot", "Gujarat"), ("Ludhiana", "Punjab"), ("Bhopal", "Madhya Pradesh"),
+    ("Kanpur", "Uttar Pradesh"), ("Varanasi", "Uttar Pradesh"), ("Madurai", "Tamil Nadu"), ("Aurangabad", "Maharashtra"),
+    ("Dehradun", "Uttarakhand"), ("Raipur", "Chhattisgarh"), ("Thiruvananthapuram", "Kerala"), ("Mangaluru", "Karnataka"),
+)
 
 
 PANEL_SOURCE = "Simulated buyer (segment from the brief x personality type). Assumption until verified in real interviews."

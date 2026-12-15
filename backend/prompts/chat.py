@@ -43,7 +43,7 @@ Produce exactly this object shape:
   "status": "warning" | "watch" | "active",
   "headline": "One direct, industry-specific sentence about the selected node.",
   "events": [
-    {{"code": "SYS_WARN", "severity": "warning", "source": "YC directory [yc_id] or Prudex inference", "message": "A concrete market or execution warning tied to this node."}},
+    {{"code": "SYS_WARN", "severity": "warning", "source": "Real company case [case id] or Prudex inference", "message": "A concrete market or execution warning tied to this node."}},
     {{"code": "BUYER_SIGNAL", "severity": "watch", "source": "Simulated persona", "message": "A precise buyer reaction or channel condition."}}
   ]
 }}
@@ -54,7 +54,7 @@ Rules:
 - Treat the real company cases as precedent, not proof of causes. NEVER invent a competitor, funding round, statistic, failure count, or claim such as "three startups failed" unless it is explicitly supplied above.
 - Mark unverified concerns as a warning, watch, or condition; do not present speculation as market fact.
 - The selected persona's communication tone must influence the buyer signal, but write telemetry—not a long quote.
-- Every event MUST include a source: "YC directory [id]" when it rests on a supplied case, "Simulated persona" for buyer reactions, otherwise "Prudex inference". Never cite Reddit, Google, news, or a book: no such data was retrieved.
+- Every event MUST include a source: "Real company case [id]" (the supplied id, e.g. yc_123 or wd_Q123) when it rests on a supplied case, "Simulated persona" for buyer reactions, otherwise "Prudex inference". Never cite Reddit, Google, news, or a book: no such data was retrieved.
 - Ban the generic phrases "Runway Trade-off", "AI Wrapper", "Free Board Loyalty", and "Drop-off".
 """
 
