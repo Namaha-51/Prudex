@@ -21,7 +21,7 @@ import sys
 BACKEND = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(BACKEND))
 
-import domain_intent as di  # noqa: E402
+from engines import domain_intent as di  # noqa: E402
 
 # Test labels: only categories that clearly belong to one domain (same 240 as the first test).
 TEST_LABELS = {

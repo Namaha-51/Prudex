@@ -19,7 +19,7 @@ MAX_ATTEMPTS = 6
 MAX_RETRY_WAIT = 30.0
 
 
-ENV_PATH = Path(__file__).resolve().parent / ".env"
+ENV_PATH = Path(__file__).resolve().parent.parent / ".env"  # backend/.env
 SETTING_KEYS = ("PRUDEX_LLM_BASE_URL", "PRUDEX_MODEL", "PRUDEX_LLM_API_KEY")
 
 

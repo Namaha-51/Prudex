@@ -6,7 +6,7 @@ import unittest
 from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-import llm_client
+from core import llm_client
 
 
 def reply(status: int, content: str = "") -> mock.Mock:

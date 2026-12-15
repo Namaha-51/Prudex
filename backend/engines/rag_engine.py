@@ -24,7 +24,7 @@ except ImportError:  # Imported lazily so the API can return a safe fallback.
     ONNXMiniLM_L6_V2 = None
 
 
-BASE_DIR = Path(__file__).resolve().parent
+BASE_DIR = Path(__file__).resolve().parent.parent  # backend/
 KNOWLEDGE_BASE_DIR = BASE_DIR / "knowledge_base"
 VECTOR_STORE_DIR = BASE_DIR / ".prudex_chroma"
 EMBEDDING_CACHE_DIR = VECTOR_STORE_DIR / "embedding_model"

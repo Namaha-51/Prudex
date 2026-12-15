@@ -73,15 +73,26 @@ def main() -> int:
     parser.add_argument("--choice", help="answer to the clarifying question, e.g. B2B_SAAS")
     args = parser.parse_args()
 
-    import main as app  # backend/main.py
-    from market_scoring import india_warning, market_read, unclear_idea
+    from types import SimpleNamespace
+
+    from core import llm_stage
+    from core.schemas import ClarificationNeeded, CompetitorForesight, StructuredBusinessInput
+    from engines.market_scoring import india_warning, market_read, unclear_idea
+    from stages.competitors import generate_competitor_foresight
+    from stages.domain import classify_domain_physics, domain_gate
+
+    app = SimpleNamespace(
+        StructuredBusinessInput=StructuredBusinessInput, ClarificationNeeded=ClarificationNeeded,
+        CompetitorForesight=CompetitorForesight, domain_gate=domain_gate,
+        classify_domain_physics=classify_domain_physics, generate_competitor_foresight=generate_competitor_foresight,
+    )
 
     llm_calls: list[str] = []
     if not args.llm:
         def stub(stage, prompt, **_kw):
             llm_calls.append(stage)
             return None
-        app.stage_model_json = stub
+        llm_stage.stage_model_json = stub  # every stage calls the model through this one function
 
     failures = 0
     for key in args.brief or list(BRIEFS):

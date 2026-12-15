@@ -21,7 +21,7 @@ import json
 from pathlib import Path
 import re
 
-from competitor_pool import (
+from engines.competitor_pool import (
     COMMON_CHANNEL_WORDS,
     FOREIGN_MARKERS,
     FOREIGN_SYMBOLS,
@@ -40,7 +40,7 @@ from competitor_pool import (
     WORKING_CAPITAL_WORDS,
 )
 
-BASE_DIR = Path(__file__).resolve().parent
+BASE_DIR = Path(__file__).resolve().parent.parent  # backend/
 COMPANIES_PATH = BASE_DIR / "knowledge_base" / "companies.json"
 
 BRIEF_FIELDS = ("concept", "target_user", "core_problem", "expected_price_point", "acquisition_channel")

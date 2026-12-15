@@ -1,0 +1,486 @@
+import re
+from pydantic import BaseModel, Field, ValidationInfo, model_validator
+from typing import Literal
+
+from core.validators import SEMANTIC_TEMPLATE_EVASION_ERROR, contains_banned_semantic_template, contains_explicit_numeric_benchmark, contains_raw_brief_substring, normalise_solution_text, normalise_title_text, repeated_terminal_suffix_detected, semantic_atoms, semantic_template_evasion_detected, serialise_suggested_solution, solution_steps, solutions_share_boilerplate
+
+
+class GraphRequest(BaseModel):
+    prompt: str
+    # The user's answer to a clarifying question: one of the 12 domains.
+    domain_choice: str | None = None
+
+
+class ClarificationNeeded(Exception):
+    """Raised when the domain pick is not confident enough to build a board."""
+
+    def __init__(self, payload: dict) -> None:
+        super().__init__(payload.get("question", "clarification needed"))
+        self.payload = payload
+
+
+class StructuredBusinessInput(BaseModel):
+    concept: str
+    target_user: str
+    core_problem: str
+    expected_price_point: str
+    acquisition_channel: str
+
+
+class NodeChatRequest(BaseModel):
+    node: dict
+    user_message: str
+    idea: str = ""
+    history: list[dict] = []
+
+
+class LiveIntelRequest(BaseModel):
+    """Focused telemetry request emitted whenever a founder opens a board node."""
+
+    node: dict
+    idea: str = ""
+    active_nodes: list[dict] = Field(default_factory=list, max_length=28)
+
+
+class LiveIntelEvent(BaseModel):
+    code: str
+    severity: str = Field(pattern="^(warning|watch|positive)$")
+    source: str
+    message: str
+
+
+class LiveIntelResponse(BaseModel):
+    status: str = Field(pattern="^(active|watch|warning)$")
+    headline: str
+    events: list[LiveIntelEvent] = Field(min_length=1, max_length=3)
+    generated_at: str
+
+
+class MarketOracleRequest(BaseModel):
+    """Board-wide question; deliberately separate from the persona endpoint."""
+
+    idea: str
+    graph: dict
+    user_message: str
+    history: list[dict] = Field(default_factory=list, max_length=10)
+
+
+class GraphNode(BaseModel):
+    """A compact canvas title plus text reserved for the click-to-expand UI."""
+
+    id: str
+    node_title: str
+    label: str
+    node_verdict: str
+    type: str
+    node_type: str
+    sentiment_type: str = Field(pattern="^(red|green)$")
+    node_status: Literal["GREEN", "RED", "GREY"]
+    problem_statement: str
+    detailed_analysis: str
+    summary: str = ""
+    metric: str = ""
+    persona_name: str = ""
+    persona_type: str = ""
+    persona_profiles: list[str] = Field(default_factory=list, max_length=3)
+    persona_icon: str = ""
+    first_person_sentiment: str = ""
+    suggested_solution: str
+    source_tag: str = "Established startup books"
+    level: int
+
+    @model_validator(mode="before")
+    @classmethod
+    def normalise_solution_array(cls, value: object) -> object:
+        """Accept Stage 3's JSON-array form without changing the canvas API."""
+        if not isinstance(value, dict) or not isinstance(value.get("suggested_solution"), (list, tuple)):
+            return value
+        node = dict(value)
+        node["suggested_solution"] = serialise_suggested_solution(node["suggested_solution"])
+        return node
+
+    @model_validator(mode="after")
+    def reject_canned_solution(self) -> "GraphNode":
+        """Reject literal and suffix-level Mad-Libs phrasing before a node enters the board."""
+        solution = normalise_solution_text(self.suggested_solution)
+        canned_phrases = (
+            "observe the live",
+            "with one icp",
+            "run a paid or operational test",
+            "stop expansion if",
+        )
+        steps = solution_steps(self.suggested_solution)
+        if (
+            any(phrase in solution for phrase in canned_phrases)
+            or len({normalise_solution_text(step) for step in steps}) != len(steps)
+        ):
+            raise ValueError(
+                "Boilerplate template detected. You must generate uniquely tailored tactical advice based on Lenny's Newsletter and High Growth Handbook."
+            )
+        if contains_banned_semantic_template(self.suggested_solution) or repeated_terminal_suffix_detected(steps):
+            raise ValueError(SEMANTIC_TEMPLATE_EVASION_ERROR)
+        return self
+
+
+class GraphEdge(BaseModel):
+    source: str
+    target: str
+    relationship: str
+
+
+class FounderPlaybook(BaseModel):
+    """Dense founder operating plan with compact visual summaries."""
+
+    investment_thesis: str
+    zero_to_one_moves: list["TacticalMove"] = Field(min_length=4, max_length=6)
+    shoe_dog_execution: list["TacticalMove"] = Field(min_length=4, max_length=6)
+    metrics: list["PlaybookMetric"] = Field(min_length=8, max_length=12)
+    first_30_days: list[str] = Field(min_length=6, max_length=10)
+    failure_conditions: list[str] = Field(min_length=4, max_length=8)
+    capital_discipline: str
+    core_kpis: list[str] = Field(min_length=6, max_length=6)
+    hard_data_metrics: list[str] = Field(min_length=6, max_length=6)
+    tactical_execution: list[str] = Field(min_length=6, max_length=6)
+    mvp_definition: str = ""
+    north_star_metric: str = ""
+    cheat_sheet_notes: list[str] = Field(default_factory=list, max_length=6)
+
+    @model_validator(mode="after")
+    def reject_raw_input_copy_paste(self, info: ValidationInfo) -> "FounderPlaybook":
+        """Force synthesized, numerical, non-repetitive founder guidance."""
+        context = info.context or {}
+        raw_fragments = context.get("raw_brief_fragments") or []
+        for value in [*self.tactical_execution, *self.core_kpis]:
+            if contains_raw_brief_substring(value, raw_fragments):
+                raise ValueError(
+                    "Raw input copy-pasting detected. You must SYNTHESIZE and ABSTRACT into professional metrics."
+                )
+        text_groups = (
+            self.core_kpis,
+            self.hard_data_metrics,
+            self.tactical_execution,
+            self.first_30_days,
+            self.failure_conditions,
+            [move.action for move in [*self.zero_to_one_moves, *self.shoe_dog_execution]],
+            [metric.test_boundary for metric in self.metrics],
+        )
+        if any(semantic_template_evasion_detected(group) for group in text_groups):
+            raise ValueError(SEMANTIC_TEMPLATE_EVASION_ERROR)
+        numeric_kpis = [*self.core_kpis, *self.hard_data_metrics, *[metric.test_boundary for metric in self.metrics]]
+        if any(not contains_explicit_numeric_benchmark(value) for value in numeric_kpis):
+            raise ValueError(
+                "FounderPlaybook KPIs must contain explicit numerical founder test thresholds, units, or time horizons."
+            )
+        return self
+
+
+class TacticalMove(BaseModel):
+    sequence: int = Field(ge=1, le=12)
+    methodology: Literal["ZERO_TO_ONE", "SHOE_DOG"]
+    action: str
+    operating_detail: str
+    success_signal: str
+    failure_trigger: str
+
+
+class PlaybookMetric(BaseModel):
+    metric: str
+    test_boundary: str
+    cadence: str
+    owner: str
+    why_it_matters: str
+
+
+class SentimentResponse(BaseModel):
+    persona: str
+    response: str
+    source: str
+
+
+class IndianPersona(BaseModel):
+    """One distinct voice in the Indian market simulator, independent of graph nodes."""
+
+    id: str
+    name: str
+    designation: str
+    market_importance: str
+    verdict: str
+    sentiment: Literal["POSITIVE", "CYNICAL", "SKEPTICAL", "NEGATIVE", "NEUTRAL"]
+    purchasing_power_tier: Literal[
+        "VALUE_CONSTRAINED", "MASS_MARKET", "ASPIRATIONAL", "AFFLUENT", "ENTERPRISE_BUDGET"
+    ]
+    segment_type: Literal["CONSUMER", "B2B"]
+    city: str
+    state_or_region: str
+    verdict_structure_id: str
+    source: str
+    # Segment grounding (empty on boards saved before segment-based personas).
+    segment: str = ""
+    situation: str = ""
+    current_workaround: str = ""
+    current_spend: str = ""
+    switching_trigger: str = ""
+    deal_breaker: str = ""
+    evidence_basis: str = ""
+    personality_type: str = ""
+    personality_trait: str = ""
+    top_issue: str = ""
+    would_win_me: str = ""
+
+
+class RedditInsight(BaseModel):
+    thread: str
+    insight: str
+    source: str
+
+
+class MarketSentiment(BaseModel):
+    """The ten most relevant ICPs selected from the 100-profile retrieval pool."""
+
+    personas: list[IndianPersona] = Field(min_length=10, max_length=60)
+    consumer_responses: list[SentimentResponse] = Field(min_length=10, max_length=60)
+    reddit_insights: list[RedditInsight] = Field(default_factory=list, min_length=3, max_length=6)
+
+    @model_validator(mode="after")
+    def enforce_market_simulator_diversity(self) -> "MarketSentiment":
+        expected = len(self.personas)
+        if len(self.consumer_responses) != expected:
+            raise ValueError("Every persona needs exactly one consumer response.")
+        if len({persona.id.lower() for persona in self.personas}) != expected:
+            raise ValueError("ICP selection must contain ten unique IDs.")
+        if len({persona.name.lower() for persona in self.personas}) != expected:
+            raise ValueError("ICP selection must contain ten unique names.")
+        surnames = {
+            re.findall(r"[A-Za-z]+", persona.name)[-1].lower()
+            for persona in self.personas
+            if re.findall(r"[A-Za-z]+", persona.name)
+        }
+        if len(surnames) != expected:
+            raise ValueError("ICP selection cannot reuse a surname.")
+        if len({persona.designation.lower() for persona in self.personas}) != expected:
+            raise ValueError("ICP selection must contain ten unique designations.")
+        if len({normalise_title_text(persona.verdict) for persona in self.personas}) != expected:
+            raise ValueError("ICP selection cannot repeat a verdict.")
+        if len({persona.verdict_structure_id.lower() for persona in self.personas}) != expected:
+            raise ValueError("ICP verdicts must use ten distinct sentence structures.")
+        verdict_openings = {
+            " ".join(normalise_title_text(persona.verdict).split()[:6])
+            for persona in self.personas
+        }
+        if len(verdict_openings) != expected:
+            raise ValueError("ICP verdicts cannot reuse an opening template.")
+        return self
+
+
+class CompetitorProfile(BaseModel):
+    """A specific incumbent or substitute in the founder's decision set."""
+
+    name: str
+    category: Literal["DIRECT", "INDIRECT", "LOCAL_ALTERNATIVE"]
+    market: Literal["INDIA"]
+    alternative_type: Literal["INDIAN_STARTUP", "LOCAL_WORKFLOW", "UNORGANISED_ALTERNATIVE", "GLOBAL_INCUMBENT"]
+    competitive_pressure: str
+    # `recent_product_or_market_move` is retained for persisted clients.  New
+    # payloads use `current_signal` for the concise founder field-check shown
+    # in the UI and mirror it into the legacy field.
+    current_signal: str = ""
+    recent_product_or_market_move: str
+    india_relevance: str
+    evidence_status: Literal["SOURCE_LINKED", "HYPOTHESIS"]
+    evidence_source: str
+    evidence_url: str = ""
+    # Four-tier competitor view (competitor_pool.py): MNC_INCUMBENT,
+    # TRADITIONAL_BUSINESS, LOCAL_HABIT or STARTUP. Empty on older payloads.
+    tier: str = ""
+    strength: int | None = None
+    what_it_does: str = ""
+    matched_to_brief: bool = False
+
+    @model_validator(mode="after")
+    def reject_competitor_templates(self) -> "CompetitorProfile":
+        if any(
+            contains_banned_semantic_template(value)
+            for value in (
+                self.competitive_pressure,
+                self.current_signal,
+                self.recent_product_or_market_move,
+                self.india_relevance,
+            )
+        ):
+            raise ValueError(SEMANTIC_TEMPLATE_EVASION_ERROR)
+        pressure_sentences = semantic_atoms(self.competitive_pressure)
+        if not 1 <= len(pressure_sentences) <= 2:
+            raise ValueError("Competitor pressure must be a unique one- or two-sentence VC threat analysis.")
+        if self.current_signal:
+            signal_sentences = semantic_atoms(self.current_signal)
+            signal_words = self.current_signal.split()
+            if len(signal_sentences) != 1 or not 6 <= len(signal_words) <= 42:
+                raise ValueError(
+                    "Competitor current_signal must be one concise, natural founder field-verification sentence."
+                )
+        return self
+
+
+class IndiaMarketGrounding(BaseModel):
+    id: str
+    source_family: Literal["YC", "INC42", "LOCAL_WORKFLOW", "FOUNDER_RESEARCH"]
+    source_reference: str
+    source_url: str = ""
+    claim_or_research_angle: str
+    evidence_status: Literal["SOURCE_LINKED", "HYPOTHESIS"]
+
+
+class ForesightTimeline(BaseModel):
+    months_down_the_line: str
+    years_down_the_line: str
+    decades_down_the_line: str
+
+
+class CompetitorForesight(BaseModel):
+    """The standalone, deliberately blunt competitive outlook for the board."""
+
+    named_competitors: list[CompetitorProfile] = Field(min_length=3, max_length=12)
+    market_grounding: list[IndiaMarketGrounding] = Field(min_length=3, max_length=8)
+    incumbent_strength: int = Field(ge=0, le=100)
+    category_density: int = Field(ge=0, le=100)
+    saturation_index: int = Field(ge=0, le=100)
+    saturation_formula: str
+    standout_wedge: str
+    foresight_timeline: ForesightTimeline
+    # Closest real companies (YC directory) with factual outcomes and links.
+    real_cases: list[dict] = Field(default_factory=list)
+    # How much to trust the scores above, computed from this brief's evidence
+    # (market_scoring.compute_scores). Unknown evidence defaults to low.
+    confidence: int = Field(default=20, ge=0, le=100)
+    evidence_level: Literal["low", "medium", "high"] = "low"
+    evidence_note: str = "Scores were not computed from brief evidence; treat them as a rough guess."
+    evidence_counts: dict = Field(default_factory=dict)
+    sector: str = ""
+    sector_label: str = ""
+    # Durability read: {"score": int, "note": str}.
+    durability: dict = Field(default_factory=dict)
+    # Plain timeline: {"year_1": str, "year_5": str, "year_10_plus": str}.
+    timeline_plain: dict = Field(default_factory=dict)
+
+    @model_validator(mode="after")
+    def enforce_india_grounding(self) -> "CompetitorForesight":
+        source_families = {entry.source_family for entry in self.market_grounding}
+        if not {"YC", "INC42", "LOCAL_WORKFLOW"}.issubset(source_families):
+            raise ValueError("Competitor foresight must include YC, Inc42, and local-workflow research lanes.")
+        generic_giants = {"google", "microsoft", "google workspace", "microsoft excel"}
+        if self.named_competitors and all(entry.name.lower() in generic_giants for entry in self.named_competitors):
+            raise ValueError("Competitor foresight cannot be a generic global-giant-only list.")
+        if not any(entry.alternative_type in {"INDIAN_STARTUP", "LOCAL_WORKFLOW", "UNORGANISED_ALTERNATIVE"} for entry in self.named_competitors):
+            raise ValueError("Competitor foresight needs an Indian startup or local operating alternative.")
+        if any(entry.evidence_status == "SOURCE_LINKED" and not entry.evidence_url for entry in self.named_competitors):
+            raise ValueError("Source-linked competitor claims require a direct evidence URL.")
+        expected_saturation = round((self.incumbent_strength * 0.5) + (self.category_density * 0.5))
+        if self.saturation_index != expected_saturation:
+            raise ValueError("Saturation index must equal the weighted incumbent-strength and category-density score.")
+        competitor_copy = [
+            *[entry.competitive_pressure for entry in self.named_competitors],
+            *[entry.current_signal for entry in self.named_competitors if entry.current_signal],
+            *[entry.recent_product_or_market_move for entry in self.named_competitors],
+            *[entry.india_relevance for entry in self.named_competitors],
+        ]
+        if semantic_template_evasion_detected(competitor_copy):
+            raise ValueError(SEMANTIC_TEMPLATE_EVASION_ERROR)
+        return self
+
+
+class DomainPhysics(BaseModel):
+    """The non-negotiable economic laws inherited by every downstream stage."""
+
+    domain: Literal[
+        "QUICK_COMMERCE", "B2B_SAAS", "MARKETPLACE", "HARDWARE_CAPEX",
+        "DEEPTECH", "CONSUMER_SOCIAL", "HYPERLOCAL_LOGISTICS", "D2C_BRAND",
+        "FINTECH", "HEALTHTECH", "EDTECH", "GENERAL_BUSINESS",
+    ]
+    customer_mode: Literal["B2B", "B2C", "MULTI_SIDED"]
+    business_model: str
+    unit_economic_law: str
+    primary_constraint: str
+    friction_lenses: list[str] = Field(min_length=3, max_length=6)
+    metric_lenses: list[str] = Field(min_length=4, max_length=8)
+    competitor_lenses: list[str] = Field(min_length=2, max_length=5)
+    forbidden_mechanics: list[str] = Field(min_length=2, max_length=5)
+    classification_rationale: str
+    # competitor_pool sector (e.g. AGRI_DAIRY) behind the domain, if any.
+    sector: str = ""
+    sector_label: str = ""
+
+
+class WarRoomPayload(BaseModel):
+    domain_physics: DomainPhysics
+    nodes: list[GraphNode]
+    edges: list[GraphEdge]
+    board_summary: FounderPlaybook
+    market_sentiment: MarketSentiment
+    competitor_foresight: CompetitorForesight
+    # Plain notices shown as a banner (e.g. the India-only warning).
+    warnings: list[str] = Field(default_factory=list)
+
+    @model_validator(mode="after")
+    def enforce_cross_node_physics(self) -> "WarRoomPayload":
+        """Reject malformed graph physics, boilerplate, and unsafe persona assignment."""
+        persona_by_name = {persona.name: persona for persona in self.market_sentiment.personas}
+        red_sentiments = {"CYNICAL", "SKEPTICAL", "NEGATIVE"}
+        node_by_id = {node.id: node for node in self.nodes}
+        if len(node_by_id) != len(self.nodes):
+            raise ValueError("Graph nodes must have unique IDs.")
+        if {node.level for node in self.nodes} != {1, 2, 3, 4}:
+            raise ValueError("The war-room graph must contain exactly four levels.")
+        roots = [node for node in self.nodes if node.level == 1]
+        if {node.node_title for node in roots} != {
+            "Commercial Viability", "Customer Desirability", "Operational Feasibility",
+        } or len(roots) != 3:
+            raise ValueError("Level 1 must contain exactly the three required pillars.")
+        expected_status = {1: "GREY", 2: "GREY", 3: "GREEN", 4: "RED"}
+        if any(node.node_status != expected_status[node.level] for node in self.nodes):
+            raise ValueError("Graph node status must follow GREY, GREY, GREEN, RED level physics.")
+        parents = {node.id: 0 for node in self.nodes}
+        children = {node.id: [] for node in self.nodes}
+        for edge in self.edges:
+            source = node_by_id.get(edge.source)
+            target = node_by_id.get(edge.target)
+            if source is None or target is None:
+                raise ValueError("Graph edges must reference known nodes.")
+            if target.level != source.level + 1:
+                raise ValueError("Graph edges must connect adjacent levels only.")
+            parents[target.id] += 1
+            children[source.id].append(target.id)
+        if any(len(targets) > 3 for targets in children.values()):
+            raise ValueError("The war-room graph permits at most three branches per node.")
+        if any(parents[node.id] != 0 for node in roots) or any(
+            parents[node.id] != 1 for node in self.nodes if node.level > 1
+        ):
+            raise ValueError("Each non-root graph node must have exactly one parent.")
+        seen_solutions: list[str] = []
+        phrase_counts = {phrase: 0 for phrase in ("observe the live", "with one icp", "run a paid or operational test", "stop expansion if")}
+        for node in self.nodes:
+            fingerprint = normalise_solution_text(node.suggested_solution)
+            if any(solutions_share_boilerplate(node.suggested_solution, earlier) for earlier in seen_solutions):
+                raise ValueError(
+                    "Boilerplate template detected. You must generate uniquely tailored tactical advice based on Lenny's Newsletter and High Growth Handbook."
+                )
+            seen_solutions.append(node.suggested_solution)
+            for phrase in phrase_counts:
+                phrase_counts[phrase] += int(phrase in fingerprint)
+            if node.level == 4 and node.node_status == "RED":
+                assigned = node.persona_profiles or ([node.persona_name] if node.persona_name else [])
+                if not assigned:
+                    raise ValueError("RED implementation frictions require a skeptical, cynical, or negative ICP.")
+                for name in assigned:
+                    persona = persona_by_name.get(name)
+                    if persona is None or persona.sentiment not in red_sentiments:
+                        raise ValueError("RED implementation frictions may only use CYNICAL, SKEPTICAL, or NEGATIVE ICPs.")
+        if any(count > 1 for count in phrase_counts.values()):
+            raise ValueError(
+                "Boilerplate template detected. You must generate uniquely tailored tactical advice based on Lenny's Newsletter and High Growth Handbook."
+            )
+        all_tactical_bullets = [
+            bullet for node in self.nodes for bullet in solution_steps(node.suggested_solution)
+        ]
+        if repeated_terminal_suffix_detected(all_tactical_bullets):
+            raise ValueError(SEMANTIC_TEMPLATE_EVASION_ERROR)
+        return self

@@ -26,7 +26,7 @@ from typing import Callable, NamedTuple
 
 import numpy as np
 
-BASE_DIR = Path(__file__).resolve().parent
+BASE_DIR = Path(__file__).resolve().parent.parent  # backend/
 EMBEDDING_CACHE_DIR = BASE_DIR / ".prudex_chroma" / "embedding_model"
 
 # Thresholds (cosine similarity gaps). Tuned on the "tune" half of
@@ -240,7 +240,7 @@ def curated_source(text: str, exclude_ids: frozenset[str]) -> list[Candidate]:
 
 
 def _case_engine():
-    import case_engine
+    from engines import case_engine
     if case_engine._engine is None:
         with case_engine._engine_lock:
             if case_engine._engine is None:
