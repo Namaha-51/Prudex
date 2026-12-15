@@ -1,7 +1,7 @@
 """Build the vector indexes in .prudex_chroma ahead of time (the Docker image runs this at build).
 
 Without this, the first request after a deploy embeds ~23k companies and the
-knowledge base (about 25 minutes on CPU) before it can answer.
+knowledge base (about 2 minutes per 6,000 companies on CPU) before it can answer.
 
     cd backend && .venv/bin/python scripts/build_index.py
 """

@@ -7,8 +7,12 @@ Cheaper than a full board: a stage takes seconds offline, longer with the model 
     .venv/bin/python scripts/stage_check.py domain --llm      # stage 0 with model
     .venv/bin/python scripts/stage_check.py competitor --llm --brief dairy
     .venv/bin/python scripts/stage_check.py unclear
+    .venv/bin/python scripts/stage_check.py domain --strict       # golden set: fail below the accuracy gate
+    .venv/bin/python scripts/stage_check.py competitor --strict   # golden set: fail on any phantom citation
 
 Without --llm every model call is stubbed out, so only deterministic code runs.
+--strict runs the stage on the 30 briefs in evals/eval_dataset.json instead of
+the saved briefs below and exits 1 on a regression.
 """
 from __future__ import annotations
 
@@ -71,7 +75,11 @@ def main() -> int:
     parser.add_argument("--llm", action="store_true", help="call the model API instead of stubbing it")
     parser.add_argument("--show", action="store_true", help="print sample competitor lines")
     parser.add_argument("--choice", help="answer to the clarifying question, e.g. B2B_SAAS")
+    parser.add_argument("--strict", action="store_true", help="run on the golden eval set and fail on a regression")
+    parser.add_argument("--min-domain-accuracy", type=float, default=None, help="with --strict domain (default: eval_grounding's gate)")
     args = parser.parse_args()
+    if args.strict:
+        return strict_check(args)
 
     from types import SimpleNamespace
 
@@ -147,6 +155,63 @@ def main() -> int:
         print(f"{status:4} {key:9} {time.time() - started:5.1f}s  {detail}" + (f"  [{'; '.join(misses)}]" if misses else ""))
     if not args.llm and llm_calls:
         print(f"(model stubbed: {len(llm_calls)} call(s) skipped)")
+    return 1 if failures else 0
+
+
+def strict_check(args) -> int:
+    """The stage on every golden brief, compared with its labels; exit 1 on a regression."""
+    from contextlib import nullcontext
+
+    from evals.citations import check_citations
+    from evals.corpus import corpus_index
+    from evals.dataset import load_dataset
+    from evals.runner import domain_outcome, model_stubbed
+
+    if args.stage not in ("domain", "competitor"):
+        print("--strict supports the domain and competitor stages.")
+        return 2
+    items = load_dataset()
+    failures = 0
+    with (nullcontext() if args.llm else model_stubbed()):
+        if args.stage == "domain":
+            from evals.dataset import DOMAIN_ACCURACY_GATE
+            threshold = args.min_domain_accuracy if args.min_domain_accuracy is not None else DOMAIN_ACCURACY_GATE
+            right = 0
+            for item in items:
+                outcome = domain_outcome(item)
+                ok = item.domain_ok(outcome)
+                right += ok
+                print(f"{'pass' if ok else 'MISS'} {item.id:24} {outcome:18} expected {item.expected_domains or []}{' or ASK' if item.ask_ok else ''}")
+            accuracy = right / len(items)
+            failures = accuracy < threshold
+            print(f"domain accuracy {accuracy:.3f} ({right}/{len(items)}), gate {threshold:.2f}: {'FAIL' if failures else 'pass'}")
+        else:
+            from core.schemas import CompetitorForesight, StructuredBusinessInput
+            from stages.competitors import generate_competitor_foresight
+            from stages.domain import classify_domain_physics
+
+            corpus = corpus_index()
+            stage_errors = 0
+            for item in items:
+                if not item.expected_domains:
+                    continue
+                brief = StructuredBusinessInput(**item.brief.model_dump())
+                physics = classify_domain_physics(brief, domain_choice=item.expected_domains[0])
+                try:
+                    foresight = CompetitorForesight.model_validate(generate_competitor_foresight(brief, physics)).model_dump()
+                except ValueError as error:
+                    # Offline, the stub's fixed competitor text can fail the schema; that is not a citation
+                    # problem, so it fails the run only when the model wrote the text (--llm).
+                    stage_errors += 1
+                    failures += bool(args.llm)
+                    print(f"ERR  {item.id:24} stage output failed validation: {str(error).splitlines()[2][:120] if len(str(error).splitlines()) > 2 else error}")
+                    continue
+                report = check_citations({"competitor_foresight": foresight}, corpus)
+                failures += not report.ok
+                print(f"{'pass' if report.ok else 'FAIL'} {item.id:24} {len(foresight['real_cases'])} cases, "
+                      f"{len(report.cited_ids)} ids cited" + (f"  {report.phantoms[:3]}" if report.phantoms else ""))
+            print(f"phantom-citation check: {'FAIL' if failures else 'pass'}"
+                  + (f"; {stage_errors} brief(s) failed stage validation{'' if args.llm else ' with the model stubbed (not counted)'}" if stage_errors else ""))
     return 1 if failures else 0
 
 

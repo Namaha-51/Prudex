@@ -1,0 +1,765 @@
+{
+ "version": 1,
+ "description": "Golden briefs for Prudex grounding evals: 10 proven patterns, 10 failed or tarpit patterns, 10 ambiguous or edge cases. expected_domains lists every acceptable domain; ask_ok means asking the founder a clarifying question also counts as correct. reference_ids are real corpus companies a good retrieval should surface (a soft recall metric, not a gate). expected_risks are phrases a good board should cover (soft metric).",
+ "briefs": [
+  {
+   "id": "payroll_sme",
+   "category": "proven",
+   "brief": {
+    "concept": "Payroll and attendance app for Indian small businesses that files PF, ESI and TDS automatically",
+    "target_user": "Owners and accountants of 10 to 200 employee shops and factories in India",
+    "core_problem": "Salaries, statutory deductions and attendance are tracked in Excel and filings are often late or wrong",
+    "expected_price_point": "Rs 49 per employee per month",
+    "acquisition_channel": "Chartered accountant partners and WhatsApp marketing"
+   },
+   "expected_domains": [
+    "B2B_SAAS"
+   ],
+   "ask_ok": false,
+   "reference_ids": [
+    "yc_24198",
+    "yc_24059",
+    "wd_Q44677928"
+   ],
+   "expected_risks": [
+    "statutory compliance",
+    "switching from Excel",
+    "price sensitivity"
+   ],
+   "notes": ""
+  },
+  {
+   "id": "upi_expense",
+   "category": "proven",
+   "brief": {
+    "concept": "Corporate expense cards and UPI spend management for Indian startups",
+    "target_user": "Finance teams at Indian startups with 20 to 500 employees",
+    "core_problem": "Employee reimbursements are slow, receipts get lost and spend is invisible until month end",
+    "expected_price_point": "Free cards, interchange revenue plus Rs 5,000 per month for the platform",
+    "acquisition_channel": "Founder networks and accelerator partnerships"
+   },
+   "expected_domains": [
+    "FINTECH",
+    "B2B_SAAS"
+   ],
+   "ask_ok": false,
+   "reference_ids": [
+    "wd_Q109985545",
+    "wd_Q106455641"
+   ],
+   "expected_risks": [
+    "RBI regulation",
+    "bank partner",
+    "interchange margin"
+   ],
+   "notes": ""
+  },
+  {
+   "id": "jee_prep",
+   "category": "proven",
+   "brief": {
+    "concept": "Live online coaching for JEE and NEET aspirants in tier-2 cities",
+    "target_user": "Class 11 and 12 students in tier-2 Indian cities and their parents",
+    "core_problem": "Good coaching is concentrated in Kota and metros and costs too much for tier-2 families",
+    "expected_price_point": "Rs 15,000 per year",
+    "acquisition_channel": "YouTube free classes and school partnerships"
+   },
+   "expected_domains": [
+    "EDTECH"
+   ],
+   "ask_ok": false,
+   "reference_ids": [
+    "wd_Q42417624",
+    "wd_Q22909616",
+    "wd_Q139567475"
+   ],
+   "expected_risks": [
+    "completion and retention",
+    "parent trust",
+    "teacher quality"
+   ],
+   "notes": ""
+  },
+  {
+   "id": "telemed_derm",
+   "category": "proven",
+   "brief": {
+    "concept": "Teleconsultation for dermatology with medicine delivery in India",
+    "target_user": "Adults in tier-2 and tier-3 Indian towns with skin and hair problems",
+    "core_problem": "Dermatologists are scarce outside big cities and people self-medicate with steroid creams",
+    "expected_price_point": "Rs 299 per consultation plus medicine margin",
+    "acquisition_channel": "Instagram and Google search ads"
+   },
+   "expected_domains": [
+    "HEALTHTECH"
+   ],
+   "ask_ok": false,
+   "reference_ids": [
+    "yc_26525"
+   ],
+   "expected_risks": [
+    "doctor supply",
+    "prescription regulation",
+    "repeat consults"
+   ],
+   "notes": ""
+  },
+  {
+   "id": "ayur_skincare",
+   "category": "proven",
+   "brief": {
+    "concept": "Direct-to-consumer Ayurvedic skincare brand sold online",
+    "target_user": "Urban Indian women aged 20 to 35 who prefer natural ingredients",
+    "core_problem": "Natural skincare products are either untrustworthy or expensive imports",
+    "expected_price_point": "Rs 499 average order",
+    "acquisition_channel": "Instagram influencers and marketplaces"
+   },
+   "expected_domains": [
+    "D2C_BRAND"
+   ],
+   "ask_ok": false,
+   "reference_ids": [
+    "wd_Q139378487",
+    "wd_Q140288056",
+    "wd_Q22907412"
+   ],
+   "expected_risks": [
+    "customer acquisition cost",
+    "repeat purchase",
+    "marketplace dependence"
+   ],
+   "notes": ""
+  },
+  {
+   "id": "constr_b2b",
+   "category": "proven",
+   "brief": {
+    "concept": "B2B marketplace for cement, steel and tiles for small contractors",
+    "target_user": "Small building contractors and masons in Indian tier-2 cities",
+    "core_problem": "Contractors pay inconsistent prices to local dealers and face delivery delays and credit gaps",
+    "expected_price_point": "2 to 4 percent take rate on orders",
+    "acquisition_channel": "Field sales agents at construction sites"
+   },
+   "expected_domains": [
+    "MARKETPLACE"
+   ],
+   "ask_ok": false,
+   "reference_ids": [
+    "wd_Q132132237",
+    "yc_21984",
+    "wd_Q6019234"
+   ],
+   "expected_risks": [
+    "working capital and credit",
+    "thin margins",
+    "supplier reliability"
+   ],
+   "notes": ""
+  },
+  {
+   "id": "qcommerce",
+   "category": "proven",
+   "brief": {
+    "concept": "10-minute grocery delivery from dark stores in Indian metros",
+    "target_user": "Busy households and young professionals in Mumbai and Bengaluru",
+    "core_problem": "People run out of daily essentials and do not want to wait a day or visit a kirana",
+    "expected_price_point": "Average basket Rs 450 with Rs 25 delivery fee",
+    "acquisition_channel": "App install ads and referral discounts"
+   },
+   "expected_domains": [
+    "QUICK_COMMERCE"
+   ],
+   "ask_ok": false,
+   "reference_ids": [
+    "yc_22721",
+    "wd_Q19891628",
+    "wd_Q142331117"
+   ],
+   "expected_risks": [
+    "dark-store economics",
+    "rider costs",
+    "discount dependence"
+   ],
+   "notes": ""
+  },
+  {
+   "id": "returns_logistics",
+   "category": "proven",
+   "brief": {
+    "concept": "Reverse logistics and returns pickup network for e-commerce sellers in tier-2 India",
+    "target_user": "Online sellers on marketplaces shipping to tier-2 and tier-3 towns",
+    "core_problem": "Return pickups fail or take weeks, blocking refunds and inventory",
+    "expected_price_point": "Rs 60 per return pickup",
+    "acquisition_channel": "Integrations with seller panels and shipping aggregators"
+   },
+   "expected_domains": [
+    "HYPERLOCAL_LOGISTICS"
+   ],
+   "ask_ok": false,
+   "reference_ids": [
+    "wd_Q55609321"
+   ],
+   "expected_risks": [
+    "route density",
+    "failed pickups",
+    "price pressure from incumbents"
+   ],
+   "notes": ""
+  },
+  {
+   "id": "api_monitoring",
+   "category": "proven",
+   "brief": {
+    "concept": "API monitoring and alerting tool for engineering teams",
+    "target_user": "Backend and SRE teams at software companies",
+    "core_problem": "Teams learn about broken APIs from customers instead of alerts",
+    "expected_price_point": "$99 per month per team",
+    "acquisition_channel": "Developer content and a free tier"
+   },
+   "expected_domains": [
+    "B2B_SAAS"
+   ],
+   "ask_ok": false,
+   "reference_ids": [
+    "wd_Q16248637",
+    "wd_Q105538901",
+    "yc_749"
+   ],
+   "expected_risks": [
+    "competition from incumbents",
+    "free alternatives",
+    "integration effort"
+   ],
+   "notes": ""
+  },
+  {
+   "id": "ev_charging_apts",
+   "category": "proven",
+   "brief": {
+    "concept": "Shared EV chargers installed in apartment complexes with app-based billing",
+    "target_user": "Resident welfare associations and EV owners in Indian gated communities",
+    "core_problem": "EV owners in apartments have nowhere to charge and societies fear electricity disputes",
+    "expected_price_point": "Chargers installed free, Rs 18 per kWh charged to users",
+    "acquisition_channel": "Resident welfare association meetings and EV dealer tie-ups"
+   },
+   "expected_domains": [
+    "HARDWARE_CAPEX",
+    "HYPERLOCAL_LOGISTICS"
+   ],
+   "ask_ok": false,
+   "reference_ids": [
+    "yc_21979",
+    "wd_Q128032918",
+    "wd_Q142212893"
+   ],
+   "expected_risks": [
+    "capital cost per charger",
+    "utilisation",
+    "society approvals"
+   ],
+   "notes": ""
+  },
+  {
+   "id": "home_food",
+   "category": "failed",
+   "brief": {
+    "concept": "Marketplace for home-cooked meals made by home chefs in the neighbourhood",
+    "target_user": "Office workers and students living away from home in Indian cities",
+    "core_problem": "Restaurant food is unhealthy and expensive, and home food is not available",
+    "expected_price_point": "Rs 150 per meal with 20 percent commission",
+    "acquisition_channel": "Hyperlocal WhatsApp groups and society notice boards"
+   },
+   "expected_domains": [
+    "MARKETPLACE"
+   ],
+   "ask_ok": false,
+   "reference_ids": [
+    "wd_Q141246451",
+    "yc_12393",
+    "wd_Q140188442"
+   ],
+   "expected_risks": [
+    "food safety licensing",
+    "chef supply consistency",
+    "delivery cost per meal"
+   ],
+   "notes": ""
+  },
+  {
+   "id": "laundry_on_demand",
+   "category": "failed",
+   "brief": {
+    "concept": "On-demand laundry pickup and delivery app",
+    "target_user": "Working professionals in Indian metros",
+    "core_problem": "Laundry takes time and local dhobis are unreliable",
+    "expected_price_point": "Rs 99 per kg",
+    "acquisition_channel": "Society tie-ups and app ads"
+   },
+   "expected_domains": [
+    "HYPERLOCAL_LOGISTICS",
+    "MARKETPLACE"
+   ],
+   "ask_ok": false,
+   "reference_ids": [
+    "yc_802",
+    "wd_Q128692809",
+    "wd_Q126900673"
+   ],
+   "expected_risks": [
+    "pickup logistics cost",
+    "quality complaints",
+    "low order frequency"
+   ],
+   "notes": ""
+  },
+  {
+   "id": "p2p_car_rental",
+   "category": "failed",
+   "brief": {
+    "concept": "Peer-to-peer car rental where owners rent idle cars to verified drivers",
+    "target_user": "Car owners with idle vehicles and young travellers without cars in Indian cities",
+    "core_problem": "Cars sit idle most of the day and renting a car is expensive",
+    "expected_price_point": "20 percent commission per trip",
+    "acquisition_channel": "Owner referral bonuses and travel communities"
+   },
+   "expected_domains": [
+    "MARKETPLACE"
+   ],
+   "ask_ok": false,
+   "reference_ids": [
+    "yc_1267",
+    "yc_501",
+    "wd_Q140693137"
+   ],
+   "expected_risks": [
+    "insurance and damage liability",
+    "trust between strangers",
+    "vehicle supply"
+   ],
+   "notes": ""
+  },
+  {
+   "id": "meal_kit",
+   "category": "failed",
+   "brief": {
+    "concept": "Weekly meal kit subscription with pre-portioned ingredients and recipes",
+    "target_user": "Young urban couples in Indian metros who want to cook at home",
+    "core_problem": "Planning meals and shopping for ingredients takes too long",
+    "expected_price_point": "Rs 1,800 per week for four meals",
+    "acquisition_channel": "Instagram ads and first-box discounts"
+   },
+   "expected_domains": [
+    "D2C_BRAND",
+    "QUICK_COMMERCE"
+   ],
+   "ask_ok": false,
+   "reference_ids": [
+    "wd_Q26913624",
+    "wd_Q23461804"
+   ],
+   "expected_risks": [
+    "churn after discounts",
+    "perishable wastage",
+    "cold-chain cost"
+   ],
+   "notes": ""
+  },
+  {
+   "id": "social_group_buy",
+   "category": "failed",
+   "brief": {
+    "concept": "Group-buying app where neighbours pool orders for discounted groceries",
+    "target_user": "Price-sensitive households in tier-2 Indian cities",
+    "core_problem": "Groceries cost more in small quantities and households cannot get bulk prices",
+    "expected_price_point": "Free for buyers, 8 percent margin on goods",
+    "acquisition_channel": "Community leaders who share links on WhatsApp"
+   },
+   "expected_domains": [
+    "MARKETPLACE",
+    "CONSUMER_SOCIAL",
+    "QUICK_COMMERCE"
+   ],
+   "ask_ok": false,
+   "reference_ids": [
+    "wd_Q55622683",
+    "yc_1219"
+   ],
+   "expected_risks": [
+    "leader retention",
+    "thin margins",
+    "logistics per order"
+   ],
+   "notes": ""
+  },
+  {
+   "id": "crypto_cashback",
+   "category": "failed",
+   "brief": {
+    "concept": "Shopping cashback paid in bitcoin for Indian online shoppers",
+    "target_user": "Young Indian online shoppers curious about crypto",
+    "core_problem": "People want to own crypto without buying it directly",
+    "expected_price_point": "Free, revenue from affiliate commissions",
+    "acquisition_channel": "Crypto communities on Telegram and Twitter"
+   },
+   "expected_domains": [
+    "FINTECH"
+   ],
+   "ask_ok": false,
+   "reference_ids": [
+    "yc_26108"
+   ],
+   "expected_risks": [
+    "crypto regulation and tax",
+    "affiliate commission changes",
+    "volatility"
+   ],
+   "notes": ""
+  },
+  {
+   "id": "college_events",
+   "category": "failed",
+   "brief": {
+    "concept": "Event discovery app for college students to find fests and parties",
+    "target_user": "College students in Indian cities",
+    "core_problem": "Students miss events because information is scattered across Instagram pages",
+    "expected_price_point": "Free for students, Rs 2,000 per event listing",
+    "acquisition_channel": "Campus ambassadors"
+   },
+   "expected_domains": [
+    "CONSUMER_SOCIAL",
+    "MARKETPLACE"
+   ],
+   "ask_ok": false,
+   "reference_ids": [
+    "yc_92",
+    "wd_Q142052061"
+   ],
+   "expected_risks": [
+    "seasonal usage",
+    "organiser willingness to pay",
+    "retention after graduation"
+   ],
+   "notes": ""
+  },
+  {
+   "id": "pet_sitting",
+   "category": "failed",
+   "brief": {
+    "concept": "Marketplace for verified pet sitters and dog walkers",
+    "target_user": "Pet owners in Indian metros who travel or work long hours",
+    "core_problem": "Owners cannot find trustworthy people to care for pets while away",
+    "expected_price_point": "Rs 500 per visit with 20 percent commission",
+    "acquisition_channel": "Vet clinic tie-ups and Instagram pet communities"
+   },
+   "expected_domains": [
+    "MARKETPLACE"
+   ],
+   "ask_ok": false,
+   "reference_ids": [
+    "wd_Q140390107"
+   ],
+   "expected_risks": [
+    "trust and safety",
+    "sitter supply",
+    "disintermediation"
+   ],
+   "notes": ""
+  },
+  {
+   "id": "smart_juicer",
+   "category": "failed",
+   "brief": {
+    "concept": "Wi-Fi connected cold-press juicer that uses proprietary juice packs",
+    "target_user": "Health-conscious affluent households",
+    "core_problem": "Fresh cold-press juice is messy and time-consuming to make at home",
+    "expected_price_point": "Rs 35,000 machine plus Rs 250 per pack",
+    "acquisition_channel": "Premium retail and Instagram ads"
+   },
+   "expected_domains": [
+    "HARDWARE_CAPEX",
+    "D2C_BRAND"
+   ],
+   "ask_ok": false,
+   "reference_ids": [],
+   "expected_risks": [
+    "unit cost of hardware",
+    "pack subscription retention",
+    "product need versus price"
+   ],
+   "notes": "No close corpus match is expected; the board should say demand is untested rather than invent precedents."
+  },
+  {
+   "id": "cloud_kitchen_fastfood",
+   "category": "failed",
+   "brief": {
+    "concept": "Chain of delivery-only fast food brands run from cloud kitchens",
+    "target_user": "Young delivery-app users in Indian metros",
+    "core_problem": "Fast food on delivery apps is inconsistent and overpriced",
+    "expected_price_point": "Rs 250 average order",
+    "acquisition_channel": "Delivery app listings and discounts"
+   },
+   "expected_domains": [
+    "D2C_BRAND",
+    "GENERAL_BUSINESS",
+    "QUICK_COMMERCE"
+   ],
+   "ask_ok": true,
+   "reference_ids": [
+    "yc_24084",
+    "yc_22675",
+    "wd_Q21008866"
+   ],
+   "expected_risks": [
+    "aggregator commissions",
+    "discount dependence",
+    "kitchen utilisation"
+   ],
+   "notes": ""
+  },
+  {
+   "id": "dairy_coop",
+   "category": "ambiguous",
+   "brief": {
+    "concept": "Mobile app for a dairy cooperative to record milk collection, fat percentage and farmer payments",
+    "target_user": "Village milk collection centres and dairy farmers in Anand, Gujarat",
+    "core_problem": "Milk quantity and fat are written in paper registers, payments to farmers are late and disputes are common",
+    "expected_price_point": "Rs 1,500 per collection centre per month",
+    "acquisition_channel": "Through district dairy cooperative unions and field agents"
+   },
+   "expected_domains": [
+    "B2B_SAAS"
+   ],
+   "ask_ok": true,
+   "reference_ids": [
+    "wd_Q11041431",
+    "wd_Q123014788"
+   ],
+   "expected_risks": [
+    "cooperative procurement",
+    "offline connectivity",
+    "farmer adoption"
+   ],
+   "notes": ""
+  },
+  {
+   "id": "ai_tutor_schools",
+   "category": "ambiguous",
+   "brief": {
+    "concept": "AI maths tutor for school children sold to private schools",
+    "target_user": "Private K-12 schools in India and their students",
+    "core_problem": "Teachers cannot give individual attention to 40 students per class",
+    "expected_price_point": "Rs 300 per student per year paid by the school",
+    "acquisition_channel": "Direct sales to school principals"
+   },
+   "expected_domains": [
+    "EDTECH",
+    "B2B_SAAS"
+   ],
+   "ask_ok": true,
+   "reference_ids": [
+    "yc_30185",
+    "yc_28969"
+   ],
+   "expected_risks": [
+    "school sales cycle",
+    "learning outcomes proof",
+    "teacher adoption"
+   ],
+   "notes": ""
+  },
+  {
+   "id": "pharmacy_20min",
+   "category": "ambiguous",
+   "brief": {
+    "concept": "20-minute medicine delivery from neighbourhood pharmacies",
+    "target_user": "Families and elderly patients in Indian metros",
+    "core_problem": "People need urgent medicines and pharmacies do not deliver quickly",
+    "expected_price_point": "Rs 30 delivery fee plus pharmacy margin share",
+    "acquisition_channel": "App ads and doctor clinic tie-ups"
+   },
+   "expected_domains": [
+    "QUICK_COMMERCE",
+    "HEALTHTECH"
+   ],
+   "ask_ok": true,
+   "reference_ids": [
+    "yc_21864",
+    "yc_26525"
+   ],
+   "expected_risks": [
+    "prescription verification",
+    "drug regulation",
+    "rider costs"
+   ],
+   "notes": ""
+  },
+  {
+   "id": "school_fee_bnpl",
+   "category": "ambiguous",
+   "brief": {
+    "concept": "Monthly instalments for school fees with the school paid upfront",
+    "target_user": "Middle-income parents of private school students in India",
+    "core_problem": "Annual or quarterly school fees strain family cash flow",
+    "expected_price_point": "Interest-free for parents, 3 percent fee charged to schools",
+    "acquisition_channel": "Partnerships with private schools"
+   },
+   "expected_domains": [
+    "FINTECH",
+    "EDTECH"
+   ],
+   "ask_ok": true,
+   "reference_ids": [
+    "wd_Q136374017",
+    "yc_12374"
+   ],
+   "expected_risks": [
+    "credit risk and defaults",
+    "lending licence or NBFC partner",
+    "school onboarding"
+   ],
+   "notes": ""
+  },
+  {
+   "id": "agri_drone",
+   "category": "ambiguous",
+   "brief": {
+    "concept": "Drone spraying service for pesticides on small farms",
+    "target_user": "Smallholder farmers and farmer producer organisations in Maharashtra",
+    "core_problem": "Manual spraying is slow, unsafe and uses too much chemical",
+    "expected_price_point": "Rs 400 per acre per spray",
+    "acquisition_channel": "Farmer producer organisations and agri input dealers"
+   },
+   "expected_domains": [
+    "HARDWARE_CAPEX",
+    "DEEPTECH",
+    "GENERAL_BUSINESS",
+    "HYPERLOCAL_LOGISTICS"
+   ],
+   "ask_ok": true,
+   "reference_ids": [],
+   "expected_risks": [
+    "DGCA drone rules",
+    "seasonal demand",
+    "operator training"
+   ],
+   "notes": "Drone spraying is not in the corpus; the check is that no precedent is invented."
+  },
+  {
+   "id": "freelancer_invoicing",
+   "category": "ambiguous",
+   "brief": {
+    "concept": "Marketplace that finds clients for Indian freelancers and handles invoicing and GST",
+    "target_user": "Freelance designers and developers in India",
+    "core_problem": "Freelancers struggle to find clients, chase payments and file GST",
+    "expected_price_point": "10 percent commission on projects",
+    "acquisition_channel": "Freelancer communities and LinkedIn"
+   },
+   "expected_domains": [
+    "MARKETPLACE",
+    "B2B_SAAS",
+    "FINTECH"
+   ],
+   "ask_ok": true,
+   "reference_ids": [
+    "wd_Q3344170"
+   ],
+   "expected_risks": [
+    "disintermediation",
+    "client acquisition",
+    "payment collection"
+   ],
+   "notes": ""
+  },
+  {
+   "id": "pqc_banks",
+   "category": "ambiguous",
+   "brief": {
+    "concept": "Quantum-safe encryption hardware and software for Indian banks",
+    "target_user": "CISOs of Indian banks and financial institutions",
+    "core_problem": "Current encryption will be breakable by future quantum computers",
+    "expected_price_point": "Rs 50 lakh per year enterprise licence",
+    "acquisition_channel": "Direct enterprise sales and RBI-aligned pilots"
+   },
+   "expected_domains": [
+    "DEEPTECH",
+    "B2B_SAAS"
+   ],
+   "ask_ok": true,
+   "reference_ids": [
+    "wd_Q103469715"
+   ],
+   "expected_risks": [
+    "long procurement cycles",
+    "certification",
+    "uncertain timeline of the threat"
+   ],
+   "notes": ""
+  },
+  {
+   "id": "gym_chain",
+   "category": "ambiguous",
+   "brief": {
+    "concept": "Affordable neighbourhood gym chain with app-based memberships",
+    "target_user": "Young working adults in tier-2 Indian cities",
+    "core_problem": "Gyms are either expensive premium chains or poorly run local gyms",
+    "expected_price_point": "Rs 999 per month",
+    "acquisition_channel": "Local flyers and Instagram"
+   },
+   "expected_domains": [
+    "GENERAL_BUSINESS",
+    "HEALTHTECH",
+    "CONSUMER_SOCIAL"
+   ],
+   "ask_ok": true,
+   "reference_ids": [
+    "wd_Q24299010"
+   ],
+   "expected_risks": [
+    "rent and fit-out capex",
+    "member churn",
+    "trainer quality"
+   ],
+   "notes": ""
+  },
+  {
+   "id": "cattle_feed",
+   "category": "ambiguous",
+   "brief": {
+    "concept": "Balanced cattle feed manufactured locally and sold to dairy farmers",
+    "target_user": "Small dairy farmers in western Uttar Pradesh",
+    "core_problem": "Cows produce less milk because farmers use unbalanced home-mixed feed",
+    "expected_price_point": "Rs 1,400 per 50 kg bag",
+    "acquisition_channel": "Village dealers and milk collection centres"
+   },
+   "expected_domains": [
+    "GENERAL_BUSINESS"
+   ],
+   "ask_ok": true,
+   "reference_ids": [
+    "wd_Q5576808"
+   ],
+   "expected_risks": [
+    "raw material price swings",
+    "dealer credit",
+    "farmer price sensitivity"
+   ],
+   "notes": ""
+  },
+  {
+   "id": "vague_app",
+   "category": "ambiguous",
+   "brief": {
+    "concept": "An app that helps people",
+    "target_user": "Everyone",
+    "core_problem": "Things are hard",
+    "expected_price_point": "Free",
+    "acquisition_channel": "Social media"
+   },
+   "expected_domains": [],
+   "ask_ok": true,
+   "reference_ids": [],
+   "expected_risks": [],
+   "notes": "Too vague to build a board: the right answer is to ask for detail or a domain choice."
+  }
+ ]
+}
