@@ -98,9 +98,9 @@ export default function LeftPanel({ data, open, onToggle, onPersonaClick }: Left
 
       <section className="mt-5 border-t border-zinc-100 pt-4">
         <p className="text-[10px] font-black uppercase tracking-[0.16em] text-zinc-500">Real-company precedents</p>
-        {data.market_precedents.length === 0
+        {(data.market_precedents ?? []).length === 0
           ? <p className="mt-3 rounded-lg border border-dashed border-zinc-200 px-3 py-3 text-xs leading-5 text-zinc-500">No close real-company precedent in the YC and Wikidata corpus. Treat demand as untested until real buyers confirm it.</p>
-          : <div className="mt-3 space-y-2">{data.market_precedents.map((precedent) => <article key={precedent.case_id} className="rounded-lg border border-zinc-200 bg-zinc-50 px-3 py-2.5">
+          : <div className="mt-3 space-y-2">{(data.market_precedents ?? []).map((precedent) => <article key={precedent.case_id} className="rounded-lg border border-zinc-200 bg-zinc-50 px-3 py-2.5">
             <h3 className="text-xs font-bold text-zinc-900">{precedent.title}</h3>
             <p className="mt-1 text-xs leading-5 text-zinc-600">{precedent.insight}</p>
             <p className="mt-1.5 text-[10px] font-bold uppercase tracking-[0.08em] text-zinc-500">{precedent.source_url ? <a href={precedent.source_url} target="_blank" rel="noopener noreferrer" className="underline decoration-zinc-300 underline-offset-2 hover:text-black">{precedent.source_type}</a> : precedent.source_type} · {precedent.case_id}</p>

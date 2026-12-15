@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
 import { ArrowRight, Circle, GitBranchPlus, Loader2, MessageCircleMore, Network, Send, Trash2, Wrench, X } from 'lucide-react';
 import { ApiError, apiFetch } from '@/lib/api';
-import { getSessionGraph, newBoardId, nukeSession, saveSessionGraph } from '@/lib/storage';
+import { getSessionGraph, newBoardId, normaliseGraph, nukeSession, saveSessionGraph } from '@/lib/storage';
 import type { GraphData } from '@/lib/types';
 import AnimatedGridPattern from '@/components/AnimatedGridPattern';
 import LandingPage from '@/components/LandingPage';
@@ -116,7 +116,7 @@ export default function Home() {
       const body = await apiFetch<GraphData | Clarification>('generate-graph', { body: { prompt: structuredBrief, ...(domainChoice ? { domain_choice: domainChoice } : {}) } });
       // Low confidence in the domain: the backend asks a fixed question instead of guessing.
       if ('needs_input' in body && body.needs_input) { setClarification(body as Clarification); setView('questionnaire'); return; }
-      const graphWithPrompt: GraphData = { ...(body as GraphData), prompt: structuredBrief, board_id: newBoardId() };
+      const graphWithPrompt: GraphData = { ...normaliseGraph(body as GraphData), prompt: structuredBrief, board_id: newBoardId() };
       await saveSessionGraph(graphWithPrompt); setGraphData(graphWithPrompt); setAnalysisContext(structuredBrief); setChatMessages([]); setView('graph');
     } catch (error) { setRequestError(error instanceof ApiError || error instanceof Error ? error.message : 'Prudex could not generate a map. Confirm the API is running and retry.'); setView('questionnaire'); }
   };

@@ -20,6 +20,28 @@ function boardTitle(graph: GraphData): string {
   return 'Untitled board';
 }
 
+/**
+ * Fill arrays an older board may lack. Boards saved before market_precedents
+ * replaced reddit_insights have no market_precedents: they get an empty list.
+ * The old LLM-written Reddit notes are dropped, not shown as real-company precedents.
+ */
+export const normaliseGraph = (graph: GraphData): GraphData => {
+  const sentiment = (graph.market_sentiment ?? {}) as Partial<GraphData['market_sentiment']> & { reddit_insights?: unknown };
+  const { reddit_insights: _legacy, ...market } = sentiment;
+  void _legacy;
+  return {
+    ...graph,
+    nodes: graph.nodes ?? [],
+    edges: graph.edges ?? [],
+    market_sentiment: {
+      ...market,
+      personas: market.personas ?? [],
+      consumer_responses: market.consumer_responses ?? [],
+      market_precedents: market.market_precedents ?? [],
+    },
+  };
+};
+
 /** Cache the board locally, then save it to the API. A failed upload is logged and retried on the next save. */
 export const saveSessionGraph = async (graph: GraphData): Promise<void> => {
   await localforage.setItem(ACTIVE_KEY, graph);
@@ -34,11 +56,11 @@ export const saveSessionGraph = async (graph: GraphData): Promise<void> => {
 /** The board to resume: this browser's cached copy, else the latest one saved to the API. */
 export const getSessionGraph = async (): Promise<GraphData | null> => {
   const cached = await localforage.getItem<GraphData>(ACTIVE_KEY);
-  if (cached) return cached;
+  if (cached) return normaliseGraph(cached);
   try {
     const [latest] = await apiFetch<BoardSummary[]>('boards');
     if (!latest) return null;
-    const graph = await apiFetch<GraphData>(`boards/${latest.id}`);
+    const graph = normaliseGraph(await apiFetch<GraphData>(`boards/${latest.id}`));
     await localforage.setItem(ACTIVE_KEY, graph);
     return graph;
   } catch {
