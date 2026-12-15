@@ -58,7 +58,7 @@ EXPECT: dict[str, dict] = {
     "dairy": {"sector": "AGRI_DAIRY", "unclear": False, "warning": False},
     "saas": {"domain": "B2B_SAAS", "unclear": False, "warning": False},
     "gibberish": {"unclear": True},
-    "vague": {"unclear": False, "evidence_level": "low"},
+    "vague": {"unclear": True},
     "london": {"unclear": False, "warning": True},
     "feed": {"unclear": False},
 }

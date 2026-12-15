@@ -197,6 +197,39 @@ def detect_sector(brief: object) -> tuple[str, dict[str, int]]:
     return (best[0] if best[1] > 0 else ""), scores
 
 
+# Words that describe nothing specific about a business. A brief whose concept,
+# buyer and problem are built only from these (plus the common words above) is too
+# generic to analyse, even when every word is a real English word.
+GENERIC_WORDS = frozenset(
+    "everyone everybody anyone anybody someone somebody person persons people human humans world life lives "
+    "thing things stuff something everything anything way ways idea ideas problem problems issue issues solution "
+    "solutions hard easy easier better best great nice simple simpler fast faster slow slower quick quickly "
+    "difficult tough boring social media online offline internet digital smart modern marketing advertising "
+    "ads ad word mouth website web mobile just really very also like lot lots kind sort type types other others "
+    "everyday general various different connect connects connecting share sharing helping helpful useful find "
+    "finding needs need who needs it its".split()
+)
+# Fewer distinct specific words than this across concept, buyer and problem means too generic to analyse.
+MIN_SPECIFIC_WORDS = 5
+
+
+def specific_words(brief: object) -> set[str]:
+    """Distinct real content words in the concept, buyer and problem fields that are not generic filler."""
+    fields = brief_dict(brief)
+    vocab = corpus_vocabulary()
+    found: set[str] = set()
+    for key in ("concept", "target_user", "core_problem"):
+        for token in re.findall(r"[a-z0-9]+", fields[key].lower()):
+            if token.isdigit() or token in COMMON_WORDS or token in GENERIC_WORDS:
+                continue
+            singular = token[:-1] if token.endswith("s") else token
+            if singular in COMMON_WORDS or singular in GENERIC_WORDS:
+                continue
+            if _is_real_word(token, vocab):
+                found.add(token)
+    return found
+
+
 def unclear_idea(brief: object) -> dict | None:
     """Return a message asking for more detail when the brief is noise or too vague to analyse."""
     quality = brief_quality(brief)
@@ -206,6 +239,8 @@ def unclear_idea(brief: object) -> dict | None:
         reasons.append("most of the text is not readable words")
     elif quality["filled_fields"] < 3 and not sector:
         reasons.append("too few fields describe a real buyer, problem or product")
+    elif len(specific_words(brief)) < MIN_SPECIFIC_WORDS:
+        reasons.append("the concept, buyer and problem are too generic to tell what the business is")
     if not reasons:
         return None
     missing = ", ".join(field.replace("_", " ") for field in quality["missing_fields"]) or "all fields"
