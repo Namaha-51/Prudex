@@ -6,6 +6,7 @@ The model is stubbed; personas and the domain use their offline paths.
 from __future__ import annotations
 
 import copy
+import json
 from pathlib import Path
 import sys
 import unittest
@@ -16,9 +17,10 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from core import llm_stage  # noqa: E402
 from core.brief import sanitize_input  # noqa: E402
-from core.config import DOMAIN_RULES  # noqa: E402
+from core.config import DOMAIN_RULES, ISSUE_AREAS  # noqa: E402
 from core.schemas import FounderPlaybook, PlaybookUnavailable, StructuredBusinessInput  # noqa: E402
 from engines import dedup  # noqa: E402
+from stages.board import FROM_BRIEF, FROM_MODEL_AND_PANEL  # noqa: E402
 
 PAYROLL = {
     "concept": "Payroll API that lets Indian HR software run salary payouts, TDS and PF deductions automatically",
@@ -127,14 +129,19 @@ class IdeaFirstBoardTest(unittest.TestCase):
         self.board(self.payroll, capture)
         stage, prompt = prompts[0]
         self.assertEqual(stage, "stage-3-board")
-        self.assertIn("PASS-1 MECHANICS", prompt)
-        self.assertIn("DOMAIN BLIND-SPOT AUDIT", prompt)
-        self.assertIn(DOMAIN_RULES["FINTECH"]["blind_spots"][0], prompt)
+        self.assertIn("FACTS PULLED FROM THE BRIEF", prompt)
+        for fact in self.payroll[3].as_prompt_dict().values():
+            self.assertIn(json.dumps(fact, ensure_ascii=False), prompt)
+        self.assertIn("THINGS FOUNDERS IN THIS FIELD FORGET", prompt)
+        for blind_spot in DOMAIN_RULES["FINTECH"]["blind_spots"]:
+            self.assertIn(blind_spot, prompt)
+        for area, (_pillar, _mechanic, question, _words) in ISSUE_AREAS.items():
+            self.assertIn(f'"{area}": {question}', prompt)
         self.assertNotIn("Prudex", prompt)
 
     def test_generic_and_duplicate_model_branches_are_replaced(self):
         good = {
-            "pillar": "Commercial Viability", "mechanic": "monetization_mechanism", "objection_id": "",
+            "issue_area": "price", "objection_id": "",
             "topic_title": "Per-Employee Pricing for HR Platforms", "advantage_title": "HR Vendors Pass Fee to Clients",
             "friction_title": "Vendors Refuse Rs 40 Per Employee",
             "problem_statement": "HR software vendors resell payroll at thin margins and resist a per-employee fee they cannot mark up.",
@@ -145,8 +152,8 @@ class IdeaFirstBoardTest(unittest.TestCase):
                 "This prevents the integration from stalling in a pricing negotiation before any salaries flow through it.",
             ],
         }
-        generic = dict(good, pillar="Customer Desirability", topic_title="Customer Acquisition Risk", advantage_title="Strong Demand", friction_title="Market Risk")
-        duplicate = dict(good, pillar="Operational Feasibility", topic_title="Per-Employee Pricing for HR Platforms")
+        generic = dict(good, issue_area="trust", topic_title="Customer Acquisition Risk", advantage_title="Strong Demand", friction_title="Market Risk")
+        duplicate = dict(good, issue_area="daily_delivery", topic_title="Per-Employee Pricing for HR Platforms")
         board = self.board(self.payroll, lambda *a, **k: {"branches": [good, generic, duplicate]})
         titles = self.titles(board)
         self.assertIn("Vendors Refuse Rs 40 Per Employee", titles)
@@ -154,6 +161,10 @@ class IdeaFirstBoardTest(unittest.TestCase):
         self.assertEqual(len(titles), 18)
         friction = next(node for node in board["nodes"] if node["node_title"] == "Vendors Refuse Rs 40 Per Employee")
         self.assertEqual(friction["node_status"], "RED")
+        # Only the good branch is the model's; the generic one, the repeat and the gaps come from the brief.
+        red = [node for node in board["nodes"] if node["level"] == 4]
+        self.assertEqual([node["id"] for node in red if node["source_tag"] == FROM_MODEL_AND_PANEL], [friction["id"]])
+        self.assertEqual(sum(node["source_tag"] == FROM_BRIEF for node in red), 5)
         self.assertNotIn("Prudex", " ".join(node["source_tag"] for node in board["nodes"]))
 
     def test_heaviest_objection_carries_consensus_weight(self):

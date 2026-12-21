@@ -6,7 +6,8 @@ the real-company lookalikes from case_engine, and turns that evidence into:
 
 * sector detection, including the traditional sectors (agri/dairy, food
   service, retail, manufacturing, building materials, local services);
-* a four-tier competitor set (MNC, traditional, local habit, startup);
+* a competitor set in up to four tiers (MNC, traditional, local habit, startup);
+  a tier the brief gives no evidence for stays empty;
 * saturation and confidence computed from the evidence, with an evidence level
   that caps confidence when the evidence is thin;
 * a durability read and a short 1 / 5 / 10+ year timeline;
@@ -45,10 +46,10 @@ COMPANIES_PATH = BASE_DIR / "knowledge_base" / "companies.json"
 
 BRIEF_FIELDS = ("concept", "target_user", "core_problem", "expected_price_point", "acquisition_channel")
 TIER_LABELS = {
-    MNC: "Large incumbents",
-    TRAD: "Traditional businesses",
-    HABIT: "Local habits",
-    STARTUP: "Startups",
+    MNC: "Large companies",
+    TRAD: "Local and traditional businesses",
+    HABIT: "What people do on their own",
+    STARTUP: "Newer companies",
 }
 # How many entries each tier may show on the board.
 TIER_LIMITS = {MNC: 3, TRAD: 2, HABIT: 2, STARTUP: 3}
@@ -275,27 +276,39 @@ def india_warning(brief: object) -> str:
 # Competitors by tier
 # ---------------------------------------------------------------------------
 
+# Brief fields that say what the buyer needs. The founder's own sales channel and price are left
+# out: selling through WhatsApp groups does not make WhatsApp a competitor.
+COMPETITOR_FIELDS = ("concept", "target_user", "core_problem")
+# Pool keywords too common to prove a match alone ("shop" matched every retailer in India).
+WEAK_MATCH_WORDS = frozenset(
+    "shop shops store general local home time service services business online price products small customer support "
+    "sales family call calls order orders group groups value cheap social work job test tests free city goods consumer "
+    "retail delivery daily fast class unit self busy trust community nearby video content short share it office fashion "
+    "search market trade custom care personal natural health house site parts tools storage".split()
+)
+
+
 def match_tiers(sector: str, brief: object) -> dict[str, list[dict]]:
     """Whole-word keyword matches from the pool, grouped by tier, strongest relevance first.
 
-    Entries without any keyword hit are kept as `matched: False` fill-ins so a
-    tier is never empty; only matched entries count as evidence.
+    An entry needs at least one specific keyword hit. A tier with no real match stays empty:
+    nothing is added to fill it.
     """
-    text = normalise(" ".join(brief_dict(brief).values()))
+    fields = brief_dict(brief)
+    text = normalise(" ".join(fields[key] for key in COMPETITOR_FIELDS))
     entries = list(POOL.get(sector or "GENERAL_BUSINESS") or POOL.get("GENERAL_BUSINESS") or ()) + list(LOCAL_HABITS)
     by_tier: dict[str, list[dict]] = {tier: [] for tier in TIERS}
     for name, tier, what, strength, keywords in entries:
         matched_words = hits(text, keywords)
+        if not any(word not in WEAK_MATCH_WORDS for word in matched_words):
+            continue
         by_tier[tier].append({
             "name": name, "tier": tier, "what_it_does": what, "strength": strength,
-            "matched_words": matched_words, "matched": bool(matched_words),
+            "matched_words": matched_words, "matched": True,
         })
     for tier, rows in by_tier.items():
         rows.sort(key=lambda row: (-len(row["matched_words"]), -row["strength"]))
-        matched = [row for row in rows if row["matched"]]
-        filler = [row for row in rows if not row["matched"]]
-        # Matched entries first; fill a tier with its strongest unmatched entry only when empty.
-        by_tier[tier] = (matched or filler[:1])[: TIER_LIMITS[tier]]
+        by_tier[tier] = rows[: TIER_LIMITS[tier]]
     return by_tier
 
 
@@ -337,10 +350,8 @@ def compute_scores(brief: object, sector: str, tiers: dict[str, list[dict]], cas
     tier_counts = {tier: sum(1 for row in rows if row["matched"]) for tier, rows in tiers.items()}
 
     # Incumbent strength: mean strength of the competitors this brief actually matched
-    # (pool entries plus live lookalikes). With no matches, the tier fill-ins stand in.
+    # (pool entries plus live lookalikes). With no matches, a neutral 50 and low evidence.
     strength_rows = [row["strength"] for rows in tiers.values() for row in rows if row["matched"]]
-    if not strength_rows:
-        strength_rows = [row["strength"] for rows in tiers.values() for row in rows]
     incumbent_strength = round(sum(strength_rows) / len(strength_rows)) if strength_rows else 50
 
     # Category density: half the sector's typical crowding, half this brief's own evidence
@@ -352,12 +363,12 @@ def compute_scores(brief: object, sector: str, tiers: dict[str, list[dict]], cas
 
     saturation = round(incumbent_strength * 0.5 + category_density * 0.5)
     formula = (
-        f"Saturation {saturation} = round(0.5 × incumbent strength {incumbent_strength} + 0.5 × category density {category_density}). "
-        f"Strength is the average of {len(strength_rows)} competitor strengths "
-        f"({tier_counts[MNC]} large, {tier_counts[TRAD]} traditional, {tier_counts[HABIT]} local habits, {tier_counts[STARTUP]} startups matched). "
-        f"Density = round(0.5 × sector typical {meta['density']} + 0.5 × evidence {evidence_crowding}) + {dead_bump} "
-        f"for {len(dead_cases)} shut-down lookalike{'s' if len(dead_cases) != 1 else ''}; "
-        f"evidence = 9 × {len(matched)} matched competitors + 7 × {len(live_cases)} live lookalikes."
+        f"{saturation} is halfway between how strong the other options are ({incumbent_strength}) and how many there are ({category_density}). "
+        + (f"Strength is the average of {len(strength_rows)} options found by matching the words in your brief. " if strength_rows
+           else "No option in our list matched your brief, so strength is set to a neutral 50. ")
+        + f"The count uses what is usual for this trade ({meta['density']}), {len(matched)} matched options, "
+        f"{len(live_cases)} similar companies still open and {len(dead_cases)} that shut down. "
+        "Options suggested by AI are not counted."
     )
 
     # Confidence in these numbers (not in the idea).
@@ -382,27 +393,27 @@ def compute_scores(brief: object, sector: str, tiers: dict[str, list[dict]], cas
 
     reasons = []
     if not sector:
-        reasons.append("no known sector matched the brief")
+        reasons.append("we could not tell which trade this is")
     if len(matched) < 3:
-        reasons.append(f"only {len(matched)} named competitor{'s' if len(matched) != 1 else ''} matched the brief's words")
+        reasons.append(f"{len(matched) or 'no'} option{'s' if len(matched) != 1 else ''} in our list matched your brief")
     if not cases:
-        reasons.append("no close real-company lookalike was found")
+        reasons.append("no similar real company was found")
     if quality["specificity"] < 45:
         reasons.append("the brief is vague")
     if evidence_level == "low":
         note = (
-            "Evidence is thin (" + "; ".join(reasons or ["few signals"]) + "). Read saturation as a rough guess, "
-            "not a measurement, and check competitors in the field before trusting it."
+            "We have little to go on (" + "; ".join(reasons or ["few signs"]) + "). Treat the crowding score as a rough guess "
+            "and ask real buyers what they use today."
         )
     elif evidence_level == "medium":
         note = (
-            f"Moderate evidence: {len(matched)} matched competitors, {len(live_cases)} live and {len(dead_cases)} "
-            "shut-down lookalikes. Good enough to plan research, not to quote to investors."
+            f"Based on {len(matched)} matched options, {len(live_cases)} similar companies still open and {len(dead_cases)} "
+            "that shut down. Good enough to plan your questions for buyers, not to quote as fact."
         )
     else:
         note = (
-            f"Solid evidence: {len(matched)} matched competitors across tiers, {len(live_cases)} live and "
-            f"{len(dead_cases)} shut-down lookalikes, and a specific brief."
+            f"Based on {len(matched)} matched options, {len(live_cases)} similar companies still open, "
+            f"{len(dead_cases)} that shut down, and a detailed brief."
         )
     return {
         "incumbent_strength": incumbent_strength,
@@ -447,20 +458,20 @@ def durability_read(brief: object, sector: str) -> dict:
 def plain_timeline(sector: str, tiers: dict[str, list[dict]], durability: dict, saturation: int) -> dict:
     """Short 1 / 5 / 10+ year lines in plain language."""
     meta = SECTOR_META.get(sector or "GENERAL_BUSINESS", SECTOR_META["GENERAL_BUSINESS"])
-    habit = (tiers.get(HABIT) or [{"name": "the current way of doing it"}])[0]["name"]
+    habit = (tiers.get(HABIT) or [{"name": "the way they manage today"}])[0]["name"]
     incumbent = (tiers.get(MNC) or tiers.get(TRAD) or [{"name": "the biggest local player"}])[0]["name"]
     crowded = saturation >= 65
     year_1 = (
-        f"Win your first paying buyers away from {habit.lower()}; if they will not switch for your price, change the offer before spending on growth."
+        f"Get your first paying buyers to move away from {habit[:1].lower() + habit[1:]}. If they will not switch at your price, change the offer before you spend on ads or staff."
     )
     year_5 = (
-        f"{'In a crowded market, ' if crowded else ''}{incumbent} can copy the visible features; you need repeat buyers, "
-        f"better terms or a local network it cannot match."
+        f"{'This is a crowded trade. ' if crowded else ''}{incumbent[:1].upper() + incumbent[1:]} can copy what buyers see. "
+        f"You will need buyers who keep coming back, better terms, or local contacts it does not have."
     )
     if durability["score"] >= 65:
-        year_10 = f"Demand in {meta['label'].lower()} should still be there; the winners will be the ones with the most loyal buyers and the tightest costs."
+        year_10 = f"Demand in {meta['label'].lower()} should still be there; the sellers who last will have loyal buyers and low costs."
     else:
-        year_10 = f"Demand in {meta['label'].lower()} shifts fast; expect to change the product or channel at least once to still matter in 10 years."
+        year_10 = f"Demand in {meta['label'].lower()} changes fast. Expect to change what you sell, or how you sell it, at least once in 10 years."
     return {"year_1": year_1, "year_5": year_5, "year_10_plus": year_10}
 
 

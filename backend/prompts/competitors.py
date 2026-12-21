@@ -1,26 +1,33 @@
 """Model prompt text for the competitors stage. Builders return the exact prompt string; the stage owns the call."""
 
+import json
+
 from core.brief import serialise_business_brief
+from core.plain_language import PLAIN_LANGUAGE_RULE
 from engines.case_engine import evidence_packet
 
 
-def competitor_prompt(*, brief, cases, llm_names, physics, read, tier_lines) -> str:
-    return f"""SYSTEM: You are the India competitor-reality stage of a business-validation tool. Apply Blue Ocean Strategy: identify the precise non-consumption, cost, complexity, or workflow boundary that incumbents leave open. Return JSON only. Never invent a funding round, a product launch, a YC batch outcome, or an Inc42 article. Write competitor_threats only for these competitors: {', '.join(llm_names)}.
-
-ALL COMPETITORS BY TIER (context) (large incumbents, traditional businesses, local habits, startups):
-{tier_lines}
-
-{evidence_packet(cases)}
-Use the shut-down and acquired cases as precedent: say what the brief shares with them and what it does differently. Ground the standout_wedge and the timeline in these cases, citing [id].
-
-NATURAL-SYNTHESIS RULE (NON-NEGOTIABLE): You are an elite VC. Your output MUST flow naturally. DO NOT awkwardly copy-paste phrases or full sentences into the middle of other sentences. SYNTHESIZE your thoughts. A competitor threat, relevance note, and current signal must each add different information.
+def competitor_prompt(*, brief, cases, candidates, max_options) -> str:
+    listed = json.dumps([{"name": row["name"], "what_it_is": row["what_it_does"]} for row in candidates], ensure_ascii=False)
+    return f"""SYSTEM: You help an Indian founder see what their buyer uses or pays for TODAY instead of the founder's product. Return JSON only.
 
 BUSINESS BRIEF:
 {serialise_business_brief(brief)}
 
-DOMAIN PHYSICS (immutable):
-{physics.model_dump_json()}
+POSSIBLE OPTIONS found by matching words. Some do not fit:
+{listed}
 
-COMPUTED MARKET PRESSURE (immutable): {read['saturation_formula']} Evidence level: {read['evidence_level']}. {read['evidence_note']}
+{evidence_packet(cases)}
 
-Return {{"competitor_threats":[{{"name":"one supplied competitor","competitive_pressure":"unique 1-2 sentence plain analysis of its actual business model and the precise threat","current_signal":"one concise natural-English sentence telling the founder what to verify in the field"}}],"standout_wedge":"one microscopic exploitable gap consistent with the domain physics","months_down_the_line":"specific near-term outcome","years_down_the_line":"specific medium-term outcome","decades_down_the_line":"durable long-term outcome"}}. Cover each of these once: {', '.join(llm_names)}. Keep every string short. If the evidence level is low, say plainly that the market picture is uncertain. Ban generic filler and unverified claims of a recent release. No phrase such as 'AI-powered differentiation'."""
+TASK: list the 4 to {max_options} options this exact buyer really chooses between, most common first.
+- Think about the buyer's real day: what they do now, whom they pay, what is free, what they borrow, make or skip. Include informal options such as a relative, a register, a local shop, or going without.
+- Keep an option from the list only if this buyer would use it for this same problem. Copy its name exactly. Leave out the rest, including companies in the same industry that solve a different problem.
+- Add missing options yourself. Use a brand name only if you are sure it sells to this buyer in India. Otherwise name the kind of seller in this place, such as "Boutiques in Jaipur selling new lehengas".
+- List fewer if fewer fit. Never pad the list. The founder's own product, sales channel and partners are not options.
+
+FACT RULES: you have not checked any of this. Never state a competitor's price, funding, size, launch, date, market share or web address. Do not claim a named company lacks a feature unless the text above says so; say what the buyer may still struggle with.
+
+{PLAIN_LANGUAGE_RULE}
+
+Return {{"options":[{{"name":"option","kind":"BIG_COMPANY|LOCAL_BUSINESS|OWN_HABIT|NEWER_COMPANY","what_it_is":"what it is, up to 14 words","why_buyers_pick_it":"one sentence: why THIS buyer picks it today","where_it_falls_short":"one sentence: what THIS buyer may still struggle with when using it","founder_move":"one or two sentences: what the founder should do about this option, using this brief's price, place or sales channel","what_to_ask":"one sentence starting with Ask or Check: what to find out from real buyers"}}],"stand_out":"1-2 sentences: the one thing this founder should do better than all of these, for this buyer","next_months":"one sentence: what is likely in the next few months","next_years":"one sentence: what is likely in 2 to 5 years","long_term":"one sentence: what decides if this lasts 10 years"}}.
+Every option needs different reasons and a different founder_move. Money in rupees."""

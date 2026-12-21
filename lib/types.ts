@@ -122,6 +122,10 @@ export interface GraphData {
       market: 'INDIA';
       alternative_type: 'INDIAN_STARTUP' | 'LOCAL_WORKFLOW' | 'UNORGANISED_ALTERNATIVE' | 'GLOBAL_INCUMBENT';
       competitive_pressure: string;
+      /** The three answers for this buyer; missing on boards saved before they existed. */
+      why_buyers_pick_it?: string;
+      where_it_falls_short?: string;
+      founder_move?: string;
       current_signal?: string;
       recent_product_or_market_move: string;
       india_relevance: string;
@@ -133,6 +137,8 @@ export interface GraphData {
       what_it_does?: string;
       matched_to_brief?: boolean;
     }>;
+    /** How much of the list is checked, and whether it is short. */
+    competitor_note?: string;
     market_grounding: Array<{
       id: string;
       source_family: 'YC' | 'INC42' | 'LOCAL_WORKFLOW' | 'FOUNDER_RESEARCH';

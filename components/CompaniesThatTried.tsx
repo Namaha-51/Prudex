@@ -38,9 +38,9 @@ export default function CompaniesThatTried({ cases }: { cases: RealCase[] }) {
   return <section className="border-t border-zinc-100 pt-3">
     <p className="mb-1 flex items-center gap-2 text-[10px] font-black uppercase tracking-[0.15em] text-zinc-500"><History size={13} /> Companies that tried this</p>
     {sorted.length === 0
-      ? <p className="rounded-lg border border-dashed border-zinc-200 px-3 py-3 text-xs leading-5 text-zinc-500">No close match in the YC and Wikidata corpus. Coverage is incomplete, so search for local players before assuming the space is empty.</p>
+      ? <p className="rounded-lg border border-dashed border-zinc-200 px-3 py-3 text-xs leading-5 text-zinc-500">We found no close match in our lists of real companies (YC and Wikidata). The lists are not complete, so look for local businesses too.</p>
       : <>
-        <p className="mb-2 text-[11px] leading-4 text-zinc-500">{sorted.length} close {sorted.length === 1 ? 'match' : 'matches'}, {shutDown} shut down. Outcomes are recorded status, not causes.</p>
+        <p className="mb-2 text-[11px] leading-4 text-zinc-500">{sorted.length} close {sorted.length === 1 ? 'match' : 'matches'}, {shutDown} shut down. We know if they are open or shut, not why.</p>
         <div className="space-y-2">{sorted.map((item) => <CaseCard key={item.id} item={item} />)}</div>
       </>}
   </section>;

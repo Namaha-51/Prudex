@@ -355,7 +355,12 @@ class CompetitorProfile(BaseModel):
     # Four-tier competitor view (competitor_pool.py): MNC_INCUMBENT,
     # TRADITIONAL_BUSINESS, LOCAL_HABIT or STARTUP. Empty on older payloads.
     tier: str = ""
+    # Prudex's own estimate; empty for options suggested by the model.
     strength: int | None = None
+    # Plain answers for this buyer. Empty on boards saved before they existed.
+    why_buyers_pick_it: str = ""
+    where_it_falls_short: str = ""
+    founder_move: str = ""
     what_it_does: str = ""
     matched_to_brief: bool = False
 
@@ -373,7 +378,7 @@ class CompetitorProfile(BaseModel):
             raise ValueError(SEMANTIC_TEMPLATE_EVASION_ERROR)
         pressure_sentences = semantic_atoms(self.competitive_pressure)
         if not 1 <= len(pressure_sentences) <= 2:
-            raise ValueError("Competitor pressure must be a unique one- or two-sentence VC threat analysis.")
+            raise ValueError("Competitor pressure must be one or two sentences.")
         if self.current_signal:
             signal_sentences = semantic_atoms(self.current_signal)
             signal_words = self.current_signal.split()
@@ -433,7 +438,9 @@ class RealCase(BaseModel):
 class CompetitorForesight(BaseModel):
     """The standalone, deliberately blunt competitive outlook for the board."""
 
-    named_competitors: list[CompetitorProfile] = Field(min_length=3, max_length=12)
+    # One is enough: a short honest list beats a padded one. competitor_note says when it is short.
+    named_competitors: list[CompetitorProfile] = Field(min_length=1, max_length=12)
+    competitor_note: str = ""
     market_grounding: list[IndiaMarketGrounding] = Field(min_length=3, max_length=8)
     incumbent_strength: int = Field(ge=0, le=100)
     category_density: int = Field(ge=0, le=100)
@@ -461,11 +468,10 @@ class CompetitorForesight(BaseModel):
         source_families = {entry.source_family for entry in self.market_grounding}
         if not {"YC", "INC42", "LOCAL_WORKFLOW"}.issubset(source_families):
             raise ValueError("Competitor foresight must include YC, Inc42, and local-workflow research lanes.")
-        generic_giants = {"google", "microsoft", "google workspace", "microsoft excel"}
-        if self.named_competitors and all(entry.name.lower() in generic_giants for entry in self.named_competitors):
-            raise ValueError("Competitor foresight cannot be a generic global-giant-only list.")
-        if not any(entry.alternative_type in {"INDIAN_STARTUP", "LOCAL_WORKFLOW", "UNORGANISED_ALTERNATIVE"} for entry in self.named_competitors):
-            raise ValueError("Competitor foresight needs an Indian startup or local operating alternative.")
+        if len({entry.name.lower() for entry in self.named_competitors}) != len(self.named_competitors):
+            raise ValueError("Each competitor may be listed once.")
+        if any(entry.evidence_status == "HYPOTHESIS" and entry.evidence_url for entry in self.named_competitors):
+            raise ValueError("An unchecked competitor cannot carry a source link.")
         if any(entry.evidence_status == "SOURCE_LINKED" and not entry.evidence_url for entry in self.named_competitors):
             raise ValueError("Source-linked competitor claims require a direct evidence URL.")
         expected_saturation = round((self.incumbent_strength * 0.5) + (self.category_density * 0.5))
@@ -519,14 +525,18 @@ class ExtractedMechanics(BaseModel):
 
 
 class BoardBranch(BaseModel):
-    """Pass 2: one pillar branch (topic -> advantage -> friction), generated from the mechanics."""
+    """Pass 2: one branch (what must be true -> what helps -> what could go wrong) about one issue area.
 
-    pillar: Literal["Commercial Viability", "Customer Desirability", "Operational Feasibility"]
-    mechanic: Literal["core_value_prop", "target_buyer", "acquisition_channel", "monetization_mechanism", "primary_operational_bottleneck"]
+    Each card has its own note and steps; an empty one is filled from the brief."""
+
+    issue_area: Literal["price", "reaching_buyers", "switching", "trust", "daily_delivery", "rules_and_cash"]
     objection_id: str = ""
-    blind_spot: str = ""
     topic_title: str
+    topic_note: str = ""
+    topic_steps: list[str] | str = Field(default_factory=list)
     advantage_title: str
+    advantage_note: str = ""
+    advantage_steps: list[str] | str = Field(default_factory=list)
     friction_title: str
     problem_statement: str = Field(min_length=30)
     detailed_analysis: str = Field(min_length=30)

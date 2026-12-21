@@ -9,7 +9,7 @@ DOMAIN_RULES: dict[str, dict] = {
         "competitors": (("Zepto", 91), ("Blinkit", 94), ("Swiggy Instamart", 89), ("BigBasket Now", 78)),
         # Blind spots this kind of business often misses. Stage 3 audits the board against them;
         # they are never node titles.
-        "blind_spots": ["dark-store rent and lease lock-in", "rider insurance and gig-worker regulation", "perishable shrinkage and expiry write-offs", "FSSAI licensing per storage site", "discount-led order dependence"],
+        "blind_spots": ["shop or store rent you cannot get out of", "accident cover and labour rules for riders", "food that spoils before it sells", "a food licence (FSSAI) for every storage place", "buyers who only order when there is a discount"],
     },
     "B2B_SAAS": {
         "customer_mode": "B2B", "business_model": "recurring software workflow", "unit_economic_law": "Gross retention, expansion, CAC payback, and implementation cost decide whether subscriptions compound.", "primary_constraint": "A buyer must reach recurring workflow value before procurement, integration, and change fatigue stall adoption.",
@@ -17,7 +17,7 @@ DOMAIN_RULES: dict[str, dict] = {
         "competitors": (("Zoho", 89), ("Freshworks", 86), ("Keka", 74), ("Darwinbox", 82)),
         # Blind spots this kind of business often misses. Stage 3 audits the board against them;
         # they are never node titles.
-        "blind_spots": ["data-protection obligations under the DPDP Act", "integration and migration cost the buyer must carry", "security reviews in procurement", "price anchoring against free tools and Excel", "single-champion churn when the buyer leaves"],
+        "blind_spots": ["the data-protection law (DPDP Act) on staff and customer details", "the work and cost of moving old records across", "security questions from the buyer's IT or accounts team", "free tools and Excel making any price look high", "losing the account when the one person who likes you leaves"],
     },
     "MARKETPLACE": {
         "customer_mode": "MULTI_SIDED", "business_model": "two-sided demand and supply network", "unit_economic_law": "Liquidity, fill rate, take rate, and trust must improve on both sides before network effects are real.", "primary_constraint": "Supply quality and demand density must meet in the same local or vertical market at the same time.",
@@ -25,7 +25,7 @@ DOMAIN_RULES: dict[str, dict] = {
         "competitors": (("Urban Company", 86), ("Meesho", 87), ("IndiaMART", 83), ("Udaan", 79)),
         # Blind spots this kind of business often misses. Stage 3 audits the board against them;
         # they are never node titles.
-        "blind_spots": ["disintermediation after the first match", "liability for provider conduct and disputes", "payment escrow and settlement rules", "supply-side earnings that beat their offline income", "chicken-and-egg launch in each new city"],
+        "blind_spots": ["buyers and sellers dealing directly after the first meeting", "who is responsible when a seller does bad work", "rules for holding other people's money", "sellers earning less than they do offline", "too few buyers or sellers in each new city"],
     },
     "HARDWARE_CAPEX": {
         "customer_mode": "B2B", "business_model": "capital equipment deployment", "unit_economic_law": "BOM cost, yield, installation time, warranty exposure, and working capital determine deployment viability.", "primary_constraint": "A technical promise is worthless if manufacturing, field installation, or servicing fails at scale.",
@@ -33,7 +33,7 @@ DOMAIN_RULES: dict[str, dict] = {
         "competitors": (("Ather Energy", 80), ("Ola Electric", 82), ("Tata Technologies", 78), ("Amber Enterprises", 74)),
         # Blind spots this kind of business often misses. Stage 3 audits the board against them;
         # they are never node titles.
-        "blind_spots": ["BIS or sector certification before sale", "import duty and component lead times", "warranty and field-service liability", "working capital locked in inventory", "financing the buyer's upfront purchase"],
+        "blind_spots": ["safety certificates (such as BIS) needed before sale", "import duty and long waits for parts", "repairs and replacements under warranty", "cash stuck in unsold stock", "buyers who need a loan to afford it"],
     },
     "DEEPTECH": {
         "customer_mode": "B2B", "business_model": "technical moat and long validation cycle", "unit_economic_law": "Technical performance, validation time, certification, and expensive deployment cycles determine survivability.", "primary_constraint": "The science must cross a buyer's validation and procurement threshold before capital runs out.",
@@ -41,7 +41,7 @@ DOMAIN_RULES: dict[str, dict] = {
         "competitors": (("Agnikul Cosmos", 75), ("Bellatrix Aerospace", 76), ("Detect Technologies", 78), ("Skyroot Aerospace", 80)),
         # Blind spots this kind of business often misses. Stage 3 audits the board against them;
         # they are never node titles.
-        "blind_spots": ["regulatory or safety certification timelines", "pilot-to-contract conversion gap", "specialist hiring and retention", "IP ownership with research partners", "export-control and government-buyer procurement rules"],
+        "blind_spots": ["the time official safety tests take", "free trials that never become paid orders", "finding and keeping specialist staff", "who owns the invention when a college helped build it", "export rules and slow government buying"],
     },
     "CONSUMER_SOCIAL": {
         "customer_mode": "B2C", "business_model": "consumer network and habit product", "unit_economic_law": "Retention, content or connection density, and organic referral must outrun paid acquisition.", "primary_constraint": "A user must encounter social value before novelty decays and the feed becomes empty.",
@@ -49,7 +49,7 @@ DOMAIN_RULES: dict[str, dict] = {
         "competitors": (("ShareChat", 80), ("Moj", 75), ("Koo", 60), ("Josh", 72)),
         # Blind spots this kind of business often misses. Stage 3 audits the board against them;
         # they are never node titles.
-        "blind_spots": ["content moderation and IT Rules compliance", "child safety and age verification", "cold-start network density", "monetisation without breaking the habit loop", "platform dependence on app stores and ads"],
+        "blind_spots": ["harmful posts and the IT Rules on removing them", "keeping children safe and checking age", "an empty app when the first people join", "charging people without driving them away", "depending on app stores and paid ads"],
     },
     "HYPERLOCAL_LOGISTICS": {
         "customer_mode": "B2B", "business_model": "last-mile logistics and fleet operations", "unit_economic_law": "Trip contribution, route density, driver utilisation, and cash reconciliation set the cost floor.", "primary_constraint": "The network must retain drivers and complete dense routes without exceptions swallowing dispatch capacity.",
@@ -57,7 +57,7 @@ DOMAIN_RULES: dict[str, dict] = {
         "competitors": (("Porter", 82), ("Delhivery", 88), ("Shadowfax", 78), ("BlackBuck", 78)),
         # Blind spots this kind of business often misses. Stage 3 audits the board against them;
         # they are never node titles.
-        "blind_spots": ["driver classification and labour rules", "fuel and vehicle cost swings", "cash-on-delivery reconciliation leakage", "damage and theft liability", "route density outside the launch zone"],
+        "blind_spots": ["labour rules for drivers", "changes in fuel and vehicle costs", "cash on delivery going missing", "who pays for damaged or stolen goods", "too few stops close together outside the first area"],
     },
     "D2C_BRAND": {
         "customer_mode": "B2C", "business_model": "direct consumer brand", "unit_economic_law": "Contribution margin, repeat rate, CAC payback, returns, and inventory turns determine whether brand demand compounds.", "primary_constraint": "The product must earn repeat purchase before discounting and returns consume gross margin.",
@@ -65,7 +65,7 @@ DOMAIN_RULES: dict[str, dict] = {
         "competitors": (("Mamaearth", 82), ("boAt", 84), ("Wakefit", 76), ("Nykaa", 88)),
         # Blind spots this kind of business often misses. Stage 3 audits the board against them;
         # they are never node titles.
-        "blind_spots": ["return-to-origin and COD losses", "marketplace price undercutting", "FSSAI, BIS or Legal Metrology labelling", "inventory and expiry risk", "paid-social CAC inflation"],
+        "blind_spots": ["returned parcels and unpaid cash-on-delivery orders", "other sellers undercutting you on Amazon and Flipkart", "label rules (FSSAI, BIS or Legal Metrology)", "stock that expires or does not sell", "online ads getting more expensive"],
     },
     "FINTECH": {
         "customer_mode": "B2B", "business_model": "regulated financial workflow", "unit_economic_law": "Trust, compliance cost, loss exposure, collection quality, and cost to serve determine margin.", "primary_constraint": "Regulatory and credit risk can erase apparent distribution progress overnight.",
@@ -73,7 +73,7 @@ DOMAIN_RULES: dict[str, dict] = {
         "competitors": (("PhonePe", 92), ("Paytm", 88), ("Khatabook", 82), ("Pine Labs", 79)),
         # Blind spots this kind of business often misses. Stage 3 audits the board against them;
         # they are never node titles.
-        "blind_spots": ["RBI licensing or a regulated partner", "custody and liability for customer funds", "KYC and AML obligations", "chargeback and fraud loss", "credit loss and collection cost"],
+        "blind_spots": ["needing an RBI licence or a licensed partner", "responsibility for customers' money", "identity checks (KYC) and money-laundering rules", "fraud and reversed card payments", "loans not paid back and the cost of collecting them"],
     },
     "HEALTHTECH": {
         "customer_mode": "B2B", "business_model": "care delivery workflow", "unit_economic_law": "Staff time, care quality, patient retention, compliance, and reimbursement determine viability.", "primary_constraint": "A clinical workflow must reduce risk and delay without adding another front-desk burden.",
@@ -81,7 +81,7 @@ DOMAIN_RULES: dict[str, dict] = {
         "competitors": (("Practo", 80), ("MediBuddy", 76), ("Eka Care", 70), ("Tata 1mg", 86)),
         # Blind spots this kind of business often misses. Stage 3 audits the board against them;
         # they are never node titles.
-        "blind_spots": ["clinical liability and medical-council rules", "patient data privacy and consent", "telemedicine and e-pharmacy regulation", "doctor and staff adoption burden", "insurance and reimbursement eligibility"],
+        "blind_spots": ["who is responsible if a patient is harmed", "patient privacy and permission to use records", "rules for online doctors and medicine sales", "extra work for doctors and staff", "whether insurance will pay for it"],
     },
     "EDTECH": {
         "customer_mode": "B2C", "business_model": "learning outcome and parent-funded adoption", "unit_economic_law": "Learning retention, payment completion, cohort engagement, and instructor efficiency determine durable demand.", "primary_constraint": "Parents and learners need proof of outcomes before free content and tuition substitutes win.",
@@ -89,7 +89,7 @@ DOMAIN_RULES: dict[str, dict] = {
         "competitors": (("Physics Wallah", 86), ("Unacademy", 82), ("Teachmint", 74), ("Classplus", 72)),
         # Blind spots this kind of business often misses. Stage 3 audits the board against them;
         # they are never node titles.
-        "blind_spots": ["outcome claims under consumer-protection rules", "parent refund disputes", "free content substitution", "teacher supply and quality control", "child data privacy"],
+        "blind_spots": ["promising exam results you cannot prove", "parents asking for their money back", "free lessons on YouTube", "finding enough good teachers", "keeping children's details private"],
     },
     "GENERAL_BUSINESS": {
         "customer_mode": "B2B", "business_model": "validated operating business", "unit_economic_law": "A repeatable buyer problem must cover acquisition, delivery, and support before growth creates value.", "primary_constraint": "The founding team must find a concrete recurring workflow rather than sell a broad promise.",
@@ -97,7 +97,7 @@ DOMAIN_RULES: dict[str, dict] = {
         "competitors": (("Zoho", 89), ("Tally Solutions", 88), ("Khatabook", 82), ("Razorpay", 83)),
         # Blind spots this kind of business often misses. Stage 3 audits the board against them;
         # they are never node titles.
-        "blind_spots": ["GST and local licensing", "working capital and credit given to buyers", "key-person dependence on the founder", "supplier concentration", "seasonal demand swings"],
+        "blind_spots": ["GST and local licences", "cash tied up in stock and in credit to buyers", "everything depending on the founder", "relying on one supplier", "busy and slow seasons"],
     },
 }
 
@@ -193,16 +193,6 @@ PANEL_SOURCE = "Simulated buyer (segment from the brief x personality type). Ass
 
 
 
-TACTIC_EVIDENCE_GATES = (
-    "three consecutive clean cycles", "two audited shifts", "five completed buyer workflows", "a 30-order operating sample",
-    "one full weekly cohort", "a signed incident postmortem", "four straight days inside target", "a 20-case exception sample",
-    "two buyer renewals", "a verified field-installation batch", "a 14-day retention window", "a 50-transaction ledger",
-    "one procurement committee review", "a seven-day quality run", "a second supplier check", "a 90-day failure cohort",
-    "a 25-user activation sample", "a 10-route dispatch sample", "three paid account expansions", "a 48-hour dispute log",
-    "a 40-session learning cohort", "a 15-site deployment sample", "two cash-collection cycles", "a weekly executive review",
-)
-
-
 TIER_ALTERNATIVE_TYPE = {
     TIER_MNC: "GLOBAL_INCUMBENT",
     TIER_TRAD: "UNORGANISED_ALTERNATIVE",
@@ -217,19 +207,25 @@ MAX_SELF_HEALING_ATTEMPTS = 3
 # --- Board (Stage 3) ---------------------------------------------------------
 BOARD_PILLARS = ("Commercial Viability", "Customer Desirability", "Operational Feasibility")
 BRANCHES_PER_PILLAR = 2
-# The five atomic components Pass 1 extracts from a pitch; every board branch hangs off one of them.
+# The five facts Pass 1 pulls out of a pitch.
 MECHANIC_FIELDS = ("core_value_prop", "target_buyer", "acquisition_channel", "monetization_mechanism", "primary_operational_bottleneck")
-MECHANIC_LABELS = {
-    "core_value_prop": "value proposition", "target_buyer": "target buyer", "acquisition_channel": "acquisition channel",
-    "monetization_mechanism": "monetisation", "primary_operational_bottleneck": "operational bottleneck",
+# One separate question per branch, so no two branches can be about the same issue. Order = board order.
+# key: (pillar, the pitch fact it rests on, the question, words that tie a panel objection to it)
+ISSUE_AREAS: dict[str, tuple[str, str, str, tuple[str, ...]]] = {
+    "price": ("Commercial Viability", "monetization_mechanism", "Will this buyer pay this price, and is enough left after costs?",
+              ("price", "cost", "costly", "expensive", "fee", "pay", "paying", "budget", "afford", "rs", "money", "charge", "discount", "cheap")),
+    "reaching_buyers": ("Commercial Viability", "acquisition_channel", "Will the planned sales channel bring enough buyers?",
+                        ("heard", "find", "referral", "recommend", "ad", "ads", "agent", "consultant", "dealer", "instagram", "whatsapp", "visit")),
+    "switching": ("Customer Desirability", "core_value_prop", "Will buyers leave what they use today? (habit, effort to change, taste, fit)",
+                  ("current", "already", "workaround", "habit", "switch", "change", "learn", "excel", "register", "disrupt", "existing", "time", "taste", "easy", "complicated")),
+    "trust": ("Customer Desirability", "target_buyer", "Will buyers believe it works and feel safe? (proof, privacy, quality, refunds)",
+              ("trust", "proof", "privacy", "private", "data", "safe", "safety", "secure", "security", "fake", "genuine", "quality", "guarantee", "refund", "liability", "wrong", "hygiene", "fraud")),
+    "daily_delivery": ("Operational Feasibility", "primary_operational_bottleneck", "Can the team do the work well every day as orders grow? (staff, time, supply, repairs)",
+                       ("late", "delay", "slow", "support", "staff", "delivery", "reliable", "downtime", "break", "error", "errors", "mistake", "stock", "setup", "training")),
+    "rules_and_cash": ("Operational Feasibility", "primary_operational_bottleneck", "What law, licence, tax or cash gap could stop the business?",
+                       ("law", "legal", "licence", "license", "tax", "gst", "pf", "penalty", "compliance", "audit", "rules", "credit", "insurance")),
 }
-# Which mechanic each pillar should lean on when the model does not say.
-PILLAR_MECHANICS = {
-    "Commercial Viability": ("monetization_mechanism", "acquisition_channel"),
-    "Customer Desirability": ("core_value_prop", "target_buyer"),
-    "Operational Feasibility": ("primary_operational_bottleneck", "acquisition_channel"),
-}
-NODE_TITLE_MAX_WORDS = 7
+NODE_TITLE_MAX_WORDS = 8  # the prompt asks for 7; one spare word beats a title cut in half
 NODE_TITLE_MAX_CHARS = 56  # fits the canvas card: 19 characters x 3 lines
 
 # --- De-duplication (engines/dedup.py) -----------------------------------------
@@ -240,6 +236,8 @@ NODE_DUPLICATE_SIMILARITY = 0.84
 # Token-overlap (Jaccard) fallback when the embedding model is unavailable.
 OBJECTION_MERGE_JACCARD = 0.5
 NODE_DUPLICATE_JACCARD = 0.6
+STEP_DUPLICATE_SIMILARITY = 0.88
+STEP_DUPLICATE_JACCARD = 0.7
 
 # --- Playbook (Stage 4) ---------------------------------------------------------
 PLAYBOOK_MAX_ATTEMPTS = 3  # first try + 2 repair retries, then HTTP 502

@@ -139,7 +139,7 @@ def main() -> int:
             foresight = app.generate_competitor_foresight(brief, physics)
             app.CompetitorForesight.model_validate(foresight)  # raises on a bad payload
             got.update(domain=physics.domain, sector=foresight["sector"], evidence_level=foresight["evidence_level"])
-            fixed_text = sum(1 for c in foresight["named_competitors"] if c["competitive_pressure"].startswith(f"{c['name']}"))
+            fixed_text = sum(1 for c in foresight["named_competitors"] if c["where_it_falls_short"].startswith("We "))
             detail = (
                 f"sat {foresight['saturation_index']} conf {foresight['confidence']} {foresight['evidence_level']} | "
                 f"{len(foresight['named_competitors'])} competitors, {fixed_text} with fixed text | domain {physics.domain} | wedge: {foresight['standout_wedge'][:60]}"

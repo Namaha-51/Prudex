@@ -6,6 +6,7 @@ import { drag } from 'd3-drag';
 import { select } from 'd3-selection';
 import { zoom, zoomIdentity } from 'd3-zoom';
 import type { GraphData as PrudexGraphData } from '@/lib/types';
+import { cardKind, cardStatus, cardTitle, rawTitle } from '@/lib/labels';
 import CompetitorForesight from '@/components/CompetitorForesight';
 
 interface GraphCanvasProps {
@@ -32,41 +33,19 @@ const CHEAT_X = BOARD_WIDTH + 240;
 const CHEAT_Y = 340;
 const COMPETITOR_WIDTH = CHEAT_WIDTH;
 const COMPETITOR_HEIGHT = CHEAT_MIN_HEIGHT;
-const COMPETITOR_X = BOARD_WIDTH - COMPETITOR_WIDTH - 280;
+// The empty space between the second and third card groups. Further right it covered the third group's cards.
+const COMPETITOR_X = (BOARD_WIDTH / 2 + BOARD_WIDTH - TREE_DX * 1.25) / 2 - COMPETITOR_WIDTH / 2;
 const COMPETITOR_Y = 360;
 const CONTENT_WIDTH = BOARD_WIDTH;
 
-const CARD_STYLES: Record<PrudexGraphData['nodes'][number]['node_type'], { accent: string; surface: string }> = {
-  core: { accent: '#000000', surface: '#FFFFFF' },
-  icp: { accent: '#4F46E5', surface: '#FFFFFF' },
-  trade_off: { accent: '#A16207', surface: '#FFFFFF' },
-  drop_off: { accent: '#B91C1C', surface: '#FFFFFF' },
-  solution: { accent: '#15803D', surface: '#FFFFFF' },
+const STATUS_STYLES: Record<PrudexGraphData['nodes'][number]['node_status'], { accent: string; surface: string; border: string }> = {
+  GREEN: { accent: '#15803D', surface: '#F0FDF4', border: '#22C55E' },
+  RED: { accent: '#B91C1C', surface: '#FEF2F2', border: '#EF4444' },
+  GREY: { accent: '#52525B', surface: '#FAFAFA', border: '#A1A1AA' },
 };
-
-const STATUS_STYLES: Record<PrudexGraphData['nodes'][number]['node_status'], { accent: string; surface: string; border: string; label: string }> = {
-  GREEN: { accent: '#15803D', surface: '#F0FDF4', border: '#22C55E', label: 'VALIDATED ADVANTAGE' },
-  RED: { accent: '#B91C1C', surface: '#FEF2F2', border: '#EF4444', label: 'IMPLEMENTATION FRICTION' },
-  GREY: { accent: '#52525B', surface: '#FAFAFA', border: '#A1A1AA', label: 'STRATEGIC CONTEXT' },
-};
-
-function nodeType(node: PrudexGraphData['nodes'][number]) {
-  return node.node_type in CARD_STYLES ? node.node_type : 'core';
-}
-
-function nodeVerdict(node: PrudexGraphData['nodes'][number]) {
-  return node.node_title?.trim() || node.node_verdict?.trim() || node.label;
-}
-
-function nodeStatus(node: PrudexGraphData['nodes'][number]): PrudexGraphData['nodes'][number]['node_status'] {
-  if (node.node_status === 'GREEN' || node.node_status === 'RED' || node.node_status === 'GREY') return node.node_status;
-  if (Number(node.level) === 4 || node.sentiment_type === 'red' || node.node_type === 'drop_off') return 'RED';
-  if (Number(node.level) === 3 || node.node_type === 'solution') return 'GREEN';
-  return 'GREY';
-}
 
 function isFrictionNode(node: BoardNode) {
-  return nodeStatus(node) === 'RED';
+  return cardStatus(node) === 'RED';
 }
 
 function isFrictionLink(link: BoardLink) {
@@ -130,8 +109,14 @@ function fitTitle(value: string) {
 const CARD_GAP_X = 190;
 const CARD_GAP_Y = 120;
 
+// Where the two wide panels start. Cards added from a chat are kept clear of them.
+const PANEL_AREAS = [
+  { x: COMPETITOR_X, y: COMPETITOR_Y, width: COMPETITOR_WIDTH, height: COMPETITOR_HEIGHT },
+  { x: CHEAT_X, y: CHEAT_Y, width: CHEAT_WIDTH, height: CHEAT_MIN_HEIGHT * 2 },
+];
+
 // Deterministic collision pass: walk cards top-to-bottom, left-to-right and push
-// any card that overlaps an already placed one to the right of it. Tree rows
+// any card that overlaps an already placed one, or a panel, to the right of it. Tree rows
 // keep their height, so the hierarchy still reads top-down.
 function separateCards(coordinates: Map<string, BoardPosition>) {
   const ids = [...coordinates.keys()].sort((a, b) => coordinates.get(a)!.y - coordinates.get(b)!.y || coordinates.get(a)!.x - coordinates.get(b)!.x);
@@ -140,8 +125,9 @@ function separateCards(coordinates: Map<string, BoardPosition>) {
     const position = { ...coordinates.get(id)! };
     for (let guard = 0; guard < ids.length; guard += 1) {
       const blocker = placed.find((other) => Math.abs(other.y - position.y) < CARD_HEIGHT + CARD_GAP_Y && position.x < other.x + CARD_WIDTH + CARD_GAP_X && other.x < position.x + CARD_WIDTH + CARD_GAP_X);
-      if (!blocker) break;
-      position.x = blocker.x + CARD_WIDTH + CARD_GAP_X;
+      const panel = PANEL_AREAS.find((area) => position.y < area.y + area.height && area.y < position.y + CARD_HEIGHT && position.x < area.x + area.width && area.x < position.x + CARD_WIDTH);
+      if (!blocker && !panel) break;
+      position.x = Math.max(blocker ? blocker.x + CARD_WIDTH + CARD_GAP_X : 0, panel ? panel.x + panel.width + CARD_GAP_X : 0);
     }
     coordinates.set(id, position);
     placed.push(position);
@@ -156,7 +142,7 @@ function equallySpaced(count: number, min: number, max: number) {
 function createBoard(data: PrudexGraphData): { nodes: BoardNode[]; links: BoardLink[] } {
   if (!data.nodes.length) return { nodes: [], links: [] };
   const level = (node: PrudexGraphData['nodes'][number]) => Math.min(4, Math.max(1, Number(node.level) || 2));
-  const sourceNodes = [...data.nodes].sort((a, b) => level(a) - level(b) || nodeVerdict(a).localeCompare(nodeVerdict(b)));
+  const sourceNodes = [...data.nodes].sort((a, b) => level(a) - level(b) || rawTitle(a).localeCompare(rawTitle(b)));
   const byId = new Map(sourceNodes.map((node) => [node.id, node]));
   const children = new Map<string, PrudexGraphData['nodes'][number][]>();
 
@@ -232,7 +218,7 @@ function createBoard(data: PrudexGraphData): { nodes: BoardNode[]; links: BoardL
   });
   nodes.filter((node) => level(node) > 1 && !linkedTargets.has(node.id)).forEach((node) => {
     const parent = nodes.find((candidate) => level(candidate) === level(node) - 1);
-    if (parent) links.push({ source: parent, target: node, relationship: 'reveals signal' });
+    if (parent) links.push({ source: parent, target: node, relationship: 'leads to' });
   });
   return { nodes, links };
 }
@@ -304,13 +290,13 @@ export default function GraphCanvas({ data, selectedNodeId, onNodeClick }: Graph
     };
   }, [initialBoard, nodePositions, data.edges]);
   const summary = data.board_summary;
-  const nodeTitles = new Map(data.nodes.map((node) => [node.id, nodeVerdict(node)]));
-  const riskSteps = (summary.steps ?? []).map((step) => `${nodeTitles.get(step.target_node_id) ?? step.target_node_id}: ${step.concrete_action} Proof: ${step.validation_metric} (${step.timeframe}).`);
+  const nodeTitles = new Map(data.nodes.map((node) => [node.id, cardTitle(node)]));
+  const riskSteps = (summary.steps ?? []).map((step) => `${nodeTitles.get(step.target_node_id) ?? step.target_node_id}: ${step.concrete_action} Check: ${step.validation_metric} (${step.timeframe}).`);
   const playbookSections = [
-    ...(riskSteps.length ? [{ title: 'RISK-LINKED NEXT STEPS', color: '#B91C1C', items: riskSteps }] : []),
-    { title: 'CORE KPIs TO TRACK', color: '#4F46E5', items: summary.core_kpis },
-    { title: 'HARD DATA METRICS & BENCHMARKS', color: '#A16207', items: summary.hard_data_metrics },
-    { title: 'STEP-BY-STEP TACTICAL EXECUTION', color: '#15803D', items: summary.tactical_execution },
+    ...(riskSteps.length ? [{ title: 'FIX THESE RISKS FIRST', color: '#B91C1C', items: riskSteps }] : []),
+    { title: 'NUMBERS TO TRACK', color: '#4F46E5', items: summary.core_kpis },
+    { title: 'TARGETS TO TEST', color: '#A16207', items: summary.hard_data_metrics },
+    { title: 'WHAT TO DO, STEP BY STEP', color: '#15803D', items: summary.tactical_execution },
   ].reduce<{ rows: { title: string; color: string; items: { index: number; lines: string[]; y: number }[]; headingY: number }[]; nextY: number }>((layout, section) => {
     const headingY = layout.nextY;
     const items = section.items.slice(0, 6).reduce<{ rows: { index: number; lines: string[]; y: number }[]; nextY: number }>((itemLayout, item, index) => {
@@ -413,11 +399,10 @@ export default function GraphCanvas({ data, selectedNodeId, onNodeClick }: Graph
           })}
 
           {board.nodes.map((node) => {
-            const kind = nodeType(node);
-            const status = nodeStatus(node);
+            const status = cardStatus(node);
             const style = STATUS_STYLES[status];
             const selected = node.id === selectedNodeId;
-            const title = fitTitle(nodeVerdict(node));
+            const title = fitTitle(cardTitle(node));
             const textStartY = CARD_HEIGHT / 2 - ((title.lines.length - 1) * title.lineHeight) / 2 + 7;
             const consensus = status === 'RED' && (node.consensus_weight ?? 0) > 0 ? node.consensus_label || `Flagged by ${node.consensus_weight} voices` : '';
             const cardPath = organicCardPath(CARD_WIDTH, CARD_HEIGHT, node.id);
@@ -428,7 +413,7 @@ export default function GraphCanvas({ data, selectedNodeId, onNodeClick }: Graph
               role="button"
               tabIndex={0}
               aria-pressed={selected}
-              aria-label={`Open ${nodeVerdict(node)}`}
+              aria-label={`Open ${cardTitle(node)}`}
               style={{ cursor: 'grab' }}
               onClick={() => onNodeClick(node, 'node')}
               onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); onNodeClick(node, 'node'); } }}
@@ -440,8 +425,7 @@ export default function GraphCanvas({ data, selectedNodeId, onNodeClick }: Graph
                 {title.lines.map((line, index) => <tspan key={`${line}-${index}`} x={CARD_WIDTH / 2} dy={index === 0 ? 0 : title.lineHeight}>{line}</tspan>)}
               </text>
               {consensus ? <text x={CARD_WIDTH - 22} y="18" textAnchor="end" fill={style.accent} fontFamily="Inter, ui-sans-serif, system-ui, sans-serif" fontSize="10" fontWeight="800" letterSpacing="1">{consensus.toUpperCase()}</text> : null}
-              <text x="22" y={CARD_HEIGHT - 21} fill={style.accent} fontFamily="Inter, ui-sans-serif, system-ui, sans-serif" fontSize="10" fontWeight="800" letterSpacing="1.25">{style.label}</text>
-              <text x={CARD_WIDTH - 22} y={CARD_HEIGHT - 21} textAnchor="end" fill="#71717A" fontFamily="Inter, ui-sans-serif, system-ui, sans-serif" fontSize="9" fontWeight="800" letterSpacing="1">L{node.level} · {kind.replace('_', ' ').toUpperCase()}</text>
+              <text x="22" y={CARD_HEIGHT - 21} fill={style.accent} fontFamily="Inter, ui-sans-serif, system-ui, sans-serif" fontSize="10" fontWeight="800" letterSpacing="1.25">{cardKind(node).toUpperCase()}</text>
             </g>;
           })}
 
@@ -453,7 +437,7 @@ export default function GraphCanvas({ data, selectedNodeId, onNodeClick }: Graph
               key={`persona-${node.id}`}
               role="button"
               tabIndex={0}
-              aria-label={`Open ${node.persona_name}'s perspective on ${nodeVerdict(node)}`}
+              aria-label={`Open ${node.persona_name}'s view on ${cardTitle(node)}`}
               style={{ cursor: 'pointer' }}
               onClick={() => onNodeClick(node, 'persona')}
               onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); onNodeClick(node, 'persona'); } }}

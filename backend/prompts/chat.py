@@ -1,5 +1,6 @@
 """Model prompt text for the chat stage. Builders return the exact prompt string; the stage owns the call."""
 
+from core.plain_language import PLAIN_LANGUAGE_RULE
 from core.validators import clean_text
 
 
@@ -56,6 +57,7 @@ Rules:
 - The selected persona's communication tone must influence the buyer signal, but write telemetry—not a long quote.
 - Every event MUST include a source: "Real company case [id]" (the supplied id, e.g. yc_123 or wd_Q123) when it rests on a supplied case, "Simulated persona" for buyer reactions, otherwise "Prudex inference". Never cite Reddit, Google, news, or a book: no such data was retrieved.
 - Ban the generic phrases "Runway Trade-off", "AI Wrapper", "Free Board Loyalty", and "Drop-off".
+- {PLAIN_LANGUAGE_RULE}
 """
 
 
@@ -89,6 +91,7 @@ Return Markdown only, in exactly this structure:
 - One or two direct, concrete next decisions tied to the concept, buyer, price, or channel.
 
 Rules: each section is limited to three or four sentences total. Use only headers and bullets—no preamble, no conclusion, no essay paragraphs. Cite the board's actual node titles where useful; never invent market facts, statistics, competitors, or source material; do not use generic software phrases; do not ask the founder to pick a node; do not adopt any individual persona tone.
+{PLAIN_LANGUAGE_RULE}
 """
 
 
@@ -96,7 +99,7 @@ def persona_chat_prompt(*, history, node, req) -> str:
     return f"""You are the specific selected buyer persona in a one-to-one conversation.
 The founder deliberately clicked this persona avatar. Reply in first person as this individual, using their tone and stated concern. Never ask the user to select a node or repeat a generic instruction.
 Answer in 2-4 concise sentences. Explain what would change your mind about this idea, what still concerns you, and a useful next step if appropriate.
-Before writing, infer the specific industry from the business idea and use its actual operating vocabulary. Never answer with generic SaaS language or reuse the phrases "Runway Trade-off", "AI Wrapper", "Free Board Loyalty", or "Drop-off". Name a concrete product mechanism, buyer constraint, or channel condition from this particular idea so the reply is useful enough to add to the flowchart.
+Before writing, infer the trade from the business idea and speak the way this person would at work: everyday spoken English, no business jargon. Never answer with generic SaaS language or reuse the phrases "Runway Trade-off", "AI Wrapper", "Free Board Loyalty", or "Drop-off". Name a concrete product mechanism, buyer constraint, or channel condition from this particular idea so the reply is useful enough to add to the flowchart.
 
 Original business idea: {clean_text(req.idea, 600)}
 Active map point: {clean_text(node.get('label'), 80)}

@@ -14,6 +14,7 @@ from pydantic import TypeAdapter, ValidationError
 
 from core import llm_stage
 from core.config import PLAYBOOK_MAX_ATTEMPTS, PLAYBOOK_RISK_NODES
+from core.plain_language import plain_texts
 from core.schemas import DomainPhysics, FounderPlaybook, PlaybookUnavailable, StructuredBusinessInput, playbook_field_problems
 from core.validators import clean_text, repair_prompt_suffix
 from prompts.playbook import playbook_prompt
@@ -62,6 +63,38 @@ def _number_moves(result: dict) -> None:
                     move.setdefault("sequence", start + index)
 
 
+NOT_PROSE = {"methodology", "target_node_id", "sequence"}
+
+
+def _walk(value: object, path: str = ""):
+    """(path, text) for every sentence in the playbook, skipping ids and codes."""
+    if isinstance(value, dict):
+        for key, item in value.items():
+            if key not in NOT_PROSE:
+                yield from _walk(item, f"{path}.{key}" if path else key)
+    elif isinstance(value, list):
+        for index, item in enumerate(value):
+            yield from _walk(item, f"{path}.{index}")
+    elif isinstance(value, str) and value:
+        yield path, value
+
+
+def _with_texts(value: object, texts: dict[str, str], path: str = "") -> object:
+    if isinstance(value, dict):
+        return {key: _with_texts(item, texts, f"{path}.{key}" if path else key) for key, item in value.items()}
+    if isinstance(value, list):
+        return [_with_texts(item, texts, f"{path}.{index}") for index, item in enumerate(value)]
+    return texts.get(path, value)
+
+
+def plain_playbook(plan: dict, brief: StructuredBusinessInput, context: dict) -> dict:
+    """The accepted playbook with jargon rewritten. A field the rewrite breaks keeps its accepted version."""
+    texts = plain_texts("stage-4-playbook", dict(_walk(plan)), allowed=" ".join(brief.model_dump().values()))
+    plain = _with_texts(plan, texts)
+    result = {key: plain[key] if field_check(key, plain[key], context)[1] == [] else plan[key] for key in plan}
+    return FounderPlaybook.model_validate(result, context=context).model_dump()
+
+
 def generate_founder_playbook(
     brief: StructuredBusinessInput,
     icps: list[dict],
@@ -103,7 +136,8 @@ def generate_founder_playbook(
                     accepted[key] = value
         if all(key in accepted for key in required):
             try:
-                return FounderPlaybook.model_validate(accepted, context=context).model_dump()
+                plan = FounderPlaybook.model_validate(accepted, context=context).model_dump()
+                return plain_playbook(plan, brief, context)
             except ValidationError as error:  # cross-field rule; ask again for everything it names
                 problems.append(clean_text(str(error), 400))
                 accepted.clear()

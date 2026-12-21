@@ -17,8 +17,8 @@ type StanceFilter = 'all' | 'objecting' | 'open';
 
 const SENTIMENT_TONES: Record<MarketPersona['sentiment'], { className: string; label: string }> = {
   POSITIVE: { className: 'border-emerald-200 bg-emerald-50 text-emerald-800 ring-emerald-100', label: 'positive' },
-  CYNICAL: { className: 'border-red-200 bg-red-50 text-red-800 ring-red-100', label: 'cynical' },
-  SKEPTICAL: { className: 'border-amber-200 bg-amber-50 text-amber-800 ring-amber-100', label: 'skeptical' },
+  CYNICAL: { className: 'border-red-200 bg-red-50 text-red-800 ring-red-100', label: 'distrustful' },
+  SKEPTICAL: { className: 'border-amber-200 bg-amber-50 text-amber-800 ring-amber-100', label: 'doubtful' },
   NEGATIVE: { className: 'border-red-300 bg-red-100 text-red-900 ring-red-200', label: 'negative' },
   NEUTRAL: { className: 'border-slate-200 bg-slate-50 text-slate-700 ring-slate-100', label: 'neutral' },
 };
@@ -71,7 +71,7 @@ export default function LeftPanel({ data, open, onToggle, onPersonaClick }: Left
 
     <div className="space-y-2 border-b border-[#E5E7EB] px-4 py-3">
       <div className="flex gap-1.5">{(['all', 'objecting', 'open'] as StanceFilter[]).map((value) => <button key={value} type="button" onClick={() => setStance(value)} className={`rounded-full border px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.08em] transition ${stance === value ? 'border-black bg-black text-white' : 'border-zinc-200 bg-white text-zinc-600 hover:border-zinc-400'}`}>{value}</button>)}</div>
-      {segments.length > 1 && <select value={segment} onChange={(event) => setSegment(event.target.value)} aria-label="Filter by customer segment" className="h-8 w-full rounded-lg border border-zinc-200 bg-white px-2 text-xs text-zinc-700 outline-none focus:border-black"><option value="all">All segments ({segments.length})</option>{segments.map((value) => <option key={value} value={value}>{value}</option>)}</select>}
+      {segments.length > 1 && <select value={segment} onChange={(event) => setSegment(event.target.value)} aria-label="Filter by customer segment" className="h-8 w-full rounded-lg border border-zinc-200 bg-white px-2 text-xs text-zinc-700 outline-none focus:border-black"><option value="all">All buyer types ({segments.length})</option>{segments.map((value) => <option key={value} value={value}>{value}</option>)}</select>}
       <label className="flex h-8 items-center gap-2 rounded-lg border border-zinc-200 bg-white px-2 text-xs text-zinc-500 focus-within:border-black"><Search size={13} /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search issues, names, personalities" className="min-w-0 flex-1 bg-transparent text-zinc-800 outline-none placeholder:text-zinc-400" /></label>
     </div>
 
@@ -87,7 +87,7 @@ export default function LeftPanel({ data, open, onToggle, onPersonaClick }: Left
               {persona.personality_type && <span title={persona.personality_trait} className="mt-1.5 inline-block rounded-full border border-zinc-200 bg-zinc-50 px-2 py-0.5 text-[10px] font-semibold text-zinc-700">{persona.personality_type}</span>}
               {persona.top_issue
                 ? <span className="mt-1.5 block text-[11px] leading-4 text-zinc-600"><strong className="font-bold text-zinc-800">Issue:</strong> {persona.top_issue}</span>
-                : <span className="mt-1.5 block text-[11px] leading-4 text-zinc-500"><strong className="font-bold text-zinc-700">Market importance:</strong> {persona.market_importance}</span>}
+                : <span className="mt-1.5 block text-[11px] leading-4 text-zinc-500"><strong className="font-bold text-zinc-700">Why they matter:</strong> {persona.market_importance}</span>}
               <span className="mt-2 block line-clamp-3 text-xs leading-5 text-zinc-700">“{persona.verdict}”</span>
               <span className="mt-2 flex items-center gap-1 text-[10px] font-bold text-zinc-500">Open 1:1 chat <ChevronLeft size={12} className="rotate-180" /></span>
             </span></div>
@@ -97,9 +97,9 @@ export default function LeftPanel({ data, open, onToggle, onPersonaClick }: Left
       </div>
 
       <section className="mt-5 border-t border-zinc-100 pt-4">
-        <p className="text-[10px] font-black uppercase tracking-[0.16em] text-zinc-500">Real-company precedents</p>
+        <p className="text-[10px] font-black uppercase tracking-[0.16em] text-zinc-500">Real companies like yours</p>
         {(data.market_precedents ?? []).length === 0
-          ? <p className="mt-3 rounded-lg border border-dashed border-zinc-200 px-3 py-3 text-xs leading-5 text-zinc-500">No close real-company precedent in the YC and Wikidata corpus. Treat demand as untested until real buyers confirm it.</p>
+          ? <p className="mt-3 rounded-lg border border-dashed border-zinc-200 px-3 py-3 text-xs leading-5 text-zinc-500">We found no close match in our lists of real companies (YC and Wikidata). Ask real buyers before you assume people want this.</p>
           : <div className="mt-3 space-y-2">{(data.market_precedents ?? []).map((precedent) => <article key={precedent.case_id} className="rounded-lg border border-zinc-200 bg-zinc-50 px-3 py-2.5">
             <h3 className="text-xs font-bold text-zinc-900">{precedent.title}</h3>
             <p className="mt-1 text-xs leading-5 text-zinc-600">{precedent.insight}</p>
