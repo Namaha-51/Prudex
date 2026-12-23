@@ -1,0 +1,131 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 1330" width="1600" height="1330" role="img" aria-label="Prudex architecture: browser, Next.js server, FastAPI backend, and the data and services it uses" font-family="Segoe UI, Inter, Helvetica, Arial, sans-serif"><defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#16210F"/></marker><marker id="b" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M10 0L0 5L10 10z" fill="#16210F"/></marker></defs>
+<rect x="0" y="0" width="1600" height="1330" rx="0" fill="#FFFBF1" stroke="#FFFBF1" stroke-width="0"/>
+<text x="40" y="58" font-size="34" font-weight="800" fill="#16210F" text-anchor="start">Prudex architecture</text>
+<text x="40" y="88" font-size="18" font-weight="400" fill="#4F5B47" text-anchor="start">How an idea becomes a board, and what each part talks to</text>
+<rect x="800" y="48" width="22" height="22" rx="5" fill="#FFFFFF" stroke="#3E6B2A" stroke-width="2"/>
+<text x="831" y="65" font-size="16" font-weight="600" fill="#16210F" text-anchor="start">Plain code</text>
+<rect x="945" y="48" width="22" height="22" rx="5" fill="#FFE9E2" stroke="#D9482B" stroke-width="2"/>
+<text x="976" y="65" font-size="16" font-weight="600" fill="#16210F" text-anchor="start">Uses a language model</text>
+<rect x="1187" y="48" width="22" height="22" rx="5" fill="#FFF3CF" stroke="#B98500" stroke-width="2"/>
+<text x="1218" y="65" font-size="16" font-weight="600" fill="#16210F" text-anchor="start">Stored data</text>
+<rect x="1345" y="48" width="22" height="22" rx="5" fill="#E8EDFB" stroke="#2C3E9E" stroke-width="2"/>
+<text x="1376" y="65" font-size="16" font-weight="600" fill="#16210F" text-anchor="start">Outside service</text>
+<rect x="40" y="115" width="1520" height="172" rx="20" fill="#F1F6E9" stroke="#C9D3BC" stroke-width="1.5"/>
+<text x="64" y="149" font-size="18" font-weight="800" fill="#3E6B2A" text-anchor="start">1  Browser</text>
+<rect x="64" y="165" width="280" height="104" rx="12" fill="#FFFFFF" stroke="#3E6B2A" stroke-width="2.2"/>
+<text x="82" y="197" font-size="19" font-weight="700" fill="#16210F" text-anchor="start">Idea form</text>
+<text x="82" y="224" font-size="16" font-weight="400" fill="#4F5B47" text-anchor="start">Five short answers</text>
+<text x="82" y="247" font-size="16" font-weight="400" fill="#4F5B47" text-anchor="start">about the idea</text>
+<rect x="364" y="165" width="280" height="104" rx="12" fill="#FFFFFF" stroke="#3E6B2A" stroke-width="2.2"/>
+<text x="382" y="197" font-size="19" font-weight="700" fill="#16210F" text-anchor="start">Decision board</text>
+<text x="382" y="224" font-size="16" font-weight="400" fill="#4F5B47" text-anchor="start">What helps, what could go</text>
+<text x="382" y="247" font-size="16" font-weight="400" fill="#4F5B47" text-anchor="start">wrong and what to do</text>
+<rect x="664" y="165" width="280" height="104" rx="12" fill="#FFFFFF" stroke="#3E6B2A" stroke-width="2.2"/>
+<text x="682" y="197" font-size="19" font-weight="700" fill="#16210F" text-anchor="start">Buyers and chat</text>
+<text x="682" y="224" font-size="16" font-weight="400" fill="#4F5B47" text-anchor="start">50 simulated buyers, plus</text>
+<text x="682" y="247" font-size="16" font-weight="400" fill="#4F5B47" text-anchor="start">notes from real talks</text>
+<rect x="964" y="165" width="280" height="104" rx="12" fill="#FFFFFF" stroke="#3E6B2A" stroke-width="2.2"/>
+<text x="982" y="197" font-size="19" font-weight="700" fill="#16210F" text-anchor="start">Reports</text>
+<text x="982" y="224" font-size="16" font-weight="400" fill="#4F5B47" text-anchor="start">Competitor analysis file</text>
+<text x="982" y="247" font-size="16" font-weight="400" fill="#4F5B47" text-anchor="start">and investor brief</text>
+<rect x="1264" y="165" width="272" height="104" rx="12" fill="#FFF3CF" stroke="#B98500" stroke-width="2.2"/>
+<text x="1282" y="197" font-size="19" font-weight="700" fill="#16210F" text-anchor="start">Browser storage</text>
+<text x="1282" y="224" font-size="16" font-weight="400" fill="#4F5B47" text-anchor="start">Last board and a</text>
+<text x="1282" y="247" font-size="16" font-weight="400" fill="#4F5B47" text-anchor="start">random browser ID</text>
+<path d="M800 287 L800 344" fill="none" stroke="#16210F" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#a)" marker-start="url(#b)"/>
+<text x="816" y="322" font-size="15" font-weight="600" fill="#16210F" text-anchor="start">/api/prudex/*</text>
+<rect x="40" y="348" width="1520" height="120" rx="20" fill="#F1F6E9" stroke="#C9D3BC" stroke-width="1.5"/>
+<text x="64" y="382" font-size="18" font-weight="800" fill="#3E6B2A" text-anchor="start">2  Next.js server</text>
+<rect x="330" y="364" width="940" height="88" rx="12" fill="#FFFFFF" stroke="#3E6B2A" stroke-width="2.2"/>
+<text x="348" y="396" font-size="19" font-weight="700" fill="#16210F" text-anchor="start">Server-side proxy</text>
+<text x="348" y="423" font-size="16" font-weight="400" fill="#4F5B47" text-anchor="start">Allows only known paths, adds the secret API key and stops requests after 290 seconds</text>
+<path d="M800 468 L800 525" fill="none" stroke="#16210F" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#a)" marker-start="url(#b)"/>
+<text x="816" y="503" font-size="15" font-weight="600" fill="#16210F" text-anchor="start">with X-API-Key</text>
+<rect x="40" y="529" width="1520" height="518" rx="20" fill="#F1F6E9" stroke="#C9D3BC" stroke-width="1.5"/>
+<text x="64" y="563" font-size="18" font-weight="800" fill="#3E6B2A" text-anchor="start">3  FastAPI backend</text>
+<rect x="64" y="583" width="300" height="104" rx="12" fill="#FFFFFF" stroke="#3E6B2A" stroke-width="2.2"/>
+<text x="82" y="615" font-size="19" font-weight="700" fill="#16210F" text-anchor="start">API key check</text>
+<text x="82" y="642" font-size="16" font-weight="400" fill="#4F5B47" text-anchor="start">Refuses calls without</text>
+<text x="82" y="665" font-size="16" font-weight="400" fill="#4F5B47" text-anchor="start">the shared key</text>
+<rect x="424" y="583" width="330" height="104" rx="12" fill="#FFFFFF" stroke="#3E6B2A" stroke-width="2.2"/>
+<text x="442" y="615" font-size="19" font-weight="700" fill="#16210F" text-anchor="start">Brief check</text>
+<text x="442" y="642" font-size="16" font-weight="400" fill="#4F5B47" text-anchor="start">Too vague? Asks for more</text>
+<text x="442" y="665" font-size="16" font-weight="400" fill="#4F5B47" text-anchor="start">detail and stops here</text>
+<rect x="814" y="583" width="330" height="104" rx="12" fill="#FFFFFF" stroke="#3E6B2A" stroke-width="2.2"/>
+<text x="832" y="615" font-size="19" font-weight="700" fill="#16210F" text-anchor="start">Type of business</text>
+<text x="832" y="642" font-size="16" font-weight="400" fill="#4F5B47" text-anchor="start">12 types, matched by meaning.</text>
+<text x="832" y="665" font-size="16" font-weight="400" fill="#4F5B47" text-anchor="start">Not sure? Asks the founder</text>
+<path d="M364 635 L420 635" fill="none" stroke="#16210F" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#a)"/>
+<path d="M754 635 L810 635" fill="none" stroke="#16210F" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#a)"/>
+<text x="64" y="737" font-size="15" font-weight="600" fill="#4F5B47" text-anchor="start">These three run at the same time</text>
+<rect x="64" y="752" width="340" height="104" rx="12" fill="#FFE9E2" stroke="#D9482B" stroke-width="2.2"/>
+<text x="82" y="784" font-size="19" font-weight="700" fill="#16210F" text-anchor="start">How the idea works</text>
+<text x="82" y="811" font-size="16" font-weight="400" fill="#4F5B47" text-anchor="start">Value, buyer, channel, price</text>
+<text x="82" y="834" font-size="16" font-weight="400" fill="#4F5B47" text-anchor="start">and hardest part</text>
+<rect x="434" y="752" width="340" height="104" rx="12" fill="#FFE9E2" stroke="#D9482B" stroke-width="2.2"/>
+<text x="452" y="784" font-size="19" font-weight="700" fill="#16210F" text-anchor="start">50 simulated buyers</text>
+<text x="452" y="811" font-size="16" font-weight="400" fill="#4F5B47" text-anchor="start">5 buyer types x 10</text>
+<text x="452" y="834" font-size="16" font-weight="400" fill="#4F5B47" text-anchor="start">personalities</text>
+<rect x="804" y="752" width="340" height="104" rx="12" fill="#FFE9E2" stroke="#D9482B" stroke-width="2.2"/>
+<text x="822" y="784" font-size="19" font-weight="700" fill="#16210F" text-anchor="start">Competitors</text>
+<text x="822" y="811" font-size="16" font-weight="400" fill="#4F5B47" text-anchor="start">India list, similar companies</text>
+<text x="822" y="834" font-size="16" font-weight="400" fill="#4F5B47" text-anchor="start">and an optional web check</text>
+<path d="M979 687 L979 748" fill="none" stroke="#16210F" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#a)"/>
+<path d="M979 718 L604 718 L604 748" fill="none" stroke="#16210F" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#a)"/>
+<path d="M604 718 L380 718 L380 748" fill="none" stroke="#16210F" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#a)"/>
+<path d="M234 856 V884 H974 V856 M604 856 V884" fill="none" stroke="#16210F" stroke-width="2.4"/>
+<rect x="64" y="921" width="340" height="104" rx="12" fill="#FFFFFF" stroke="#3E6B2A" stroke-width="2.2"/>
+<text x="82" y="953" font-size="19" font-weight="700" fill="#16210F" text-anchor="start">Group objections</text>
+<text x="82" y="980" font-size="16" font-weight="400" fill="#4F5B47" text-anchor="start">Merges similar complaints and</text>
+<text x="82" y="1003" font-size="16" font-weight="400" fill="#4F5B47" text-anchor="start">counts how many raised them</text>
+<rect x="434" y="921" width="340" height="104" rx="12" fill="#FFE9E2" stroke="#D9482B" stroke-width="2.2"/>
+<text x="452" y="953" font-size="19" font-weight="700" fill="#16210F" text-anchor="start">Decision board</text>
+<text x="452" y="980" font-size="16" font-weight="400" fill="#4F5B47" text-anchor="start">Cards for each part of the idea,</text>
+<text x="452" y="1003" font-size="16" font-weight="400" fill="#4F5B47" text-anchor="start">with fixes for each risk</text>
+<rect x="804" y="921" width="340" height="104" rx="12" fill="#FFE9E2" stroke="#D9482B" stroke-width="2.2"/>
+<text x="822" y="953" font-size="19" font-weight="700" fill="#16210F" text-anchor="start">Founder playbook</text>
+<text x="822" y="980" font-size="16" font-weight="400" fill="#4F5B47" text-anchor="start">Steps, numbers to track and</text>
+<text x="822" y="1003" font-size="16" font-weight="400" fill="#4F5B47" text-anchor="start">targets to test</text>
+<path d="M234 884 L234 917" fill="none" stroke="#16210F" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#a)"/>
+<path d="M404 973 L430 973" fill="none" stroke="#16210F" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#a)"/>
+<path d="M774 973 L800 973" fill="none" stroke="#16210F" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#a)"/>
+<rect x="1184" y="545" width="352" height="480" rx="14" fill="#FFFFFF" stroke="#C9D3BC" stroke-width="1.5" stroke-dasharray="7 6"/>
+<text x="1204" y="575" font-size="16" font-weight="700" fill="#3E6B2A" text-anchor="start">Also in the backend</text>
+<rect x="1204" y="592" width="312" height="104" rx="12" fill="#FFE9E2" stroke="#D9482B" stroke-width="2.2"/>
+<text x="1222" y="624" font-size="19" font-weight="700" fill="#16210F" text-anchor="start">Chats</text>
+<text x="1222" y="651" font-size="16" font-weight="400" fill="#4F5B47" text-anchor="start">One buyer, one card or</text>
+<text x="1222" y="674" font-size="16" font-weight="400" fill="#4F5B47" text-anchor="start">the whole board</text>
+<rect x="1204" y="708" width="312" height="81" rx="12" fill="#FFFFFF" stroke="#3E6B2A" stroke-width="2.2"/>
+<text x="1222" y="740" font-size="19" font-weight="700" fill="#16210F" text-anchor="start">Real-talk notes</text>
+<text x="1222" y="767" font-size="16" font-weight="400" fill="#4F5B47" text-anchor="start">Linked to the closest risk</text>
+<rect x="1204" y="801" width="312" height="104" rx="12" fill="#FFFFFF" stroke="#3E6B2A" stroke-width="2.2"/>
+<text x="1222" y="833" font-size="19" font-weight="700" fill="#16210F" text-anchor="start">Evidence score</text>
+<text x="1222" y="860" font-size="16" font-weight="400" fill="#4F5B47" text-anchor="start">Calculated from facts, never</text>
+<text x="1222" y="883" font-size="16" font-weight="400" fill="#4F5B47" text-anchor="start">written by the model</text>
+<rect x="1204" y="917" width="312" height="92" rx="12" fill="#FFFFFF" stroke="#3E6B2A" stroke-width="2.2"/>
+<text x="1222" y="949" font-size="19" font-weight="700" fill="#16210F" text-anchor="start">Saved boards</text>
+<text x="1222" y="976" font-size="16" font-weight="400" fill="#4F5B47" text-anchor="start">List, open, save and delete</text>
+<rect x="40" y="1107" width="1520" height="180" rx="20" fill="#F1F6E9" stroke="#C9D3BC" stroke-width="1.5"/>
+<text x="64" y="1141" font-size="18" font-weight="800" fill="#3E6B2A" text-anchor="start">4  Data and services</text>
+<rect x="64" y="1157" width="340" height="112" rx="12" fill="#FFF3CF" stroke="#B98500" stroke-width="2.2"/>
+<text x="82" y="1189" font-size="19" font-weight="700" fill="#16210F" text-anchor="start">Company search</text>
+<text x="82" y="1216" font-size="16" font-weight="400" fill="#4F5B47" text-anchor="start">22,886 records from Y Combinator</text>
+<text x="82" y="1239" font-size="16" font-weight="400" fill="#4F5B47" text-anchor="start">and Wikidata, in local ChromaDB</text>
+<rect x="434" y="1157" width="340" height="112" rx="12" fill="#E8EDFB" stroke="#2C3E9E" stroke-width="2.2"/>
+<text x="452" y="1189" font-size="19" font-weight="700" fill="#16210F" text-anchor="start">Language model</text>
+<text x="452" y="1216" font-size="16" font-weight="400" fill="#4F5B47" text-anchor="start">Any OpenAI-compatible API,</text>
+<text x="452" y="1239" font-size="16" font-weight="400" fill="#4F5B47" text-anchor="start">with your own key</text>
+<rect x="804" y="1157" width="340" height="112" rx="12" fill="#E8EDFB" stroke="#2C3E9E" stroke-width="2.2"/>
+<text x="822" y="1189" font-size="19" font-weight="700" fill="#16210F" text-anchor="start">Web check (optional)</text>
+<text x="822" y="1216" font-size="16" font-weight="400" fill="#4F5B47" text-anchor="start">Tavily search, public company</text>
+<text x="822" y="1239" font-size="16" font-weight="400" fill="#4F5B47" text-anchor="start">pages and Wikidata</text>
+<rect x="1204" y="1157" width="312" height="112" rx="12" fill="#FFF3CF" stroke="#B98500" stroke-width="2.2"/>
+<text x="1222" y="1189" font-size="19" font-weight="700" fill="#16210F" text-anchor="start">Board database</text>
+<text x="1222" y="1216" font-size="16" font-weight="400" fill="#4F5B47" text-anchor="start">SQLite on your computer,</text>
+<text x="1222" y="1239" font-size="16" font-weight="400" fill="#4F5B47" text-anchor="start">Postgres in production</text>
+<path d="M300 1047 L300 1153" fill="none" stroke="#16210F" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#a)" marker-start="url(#b)"/>
+<path d="M604 1047 L604 1153" fill="none" stroke="#16210F" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#a)" marker-start="url(#b)"/>
+<path d="M974 1047 L974 1153" fill="none" stroke="#16210F" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#a)" marker-start="url(#b)"/>
+<path d="M1360 1047 L1360 1153" fill="none" stroke="#16210F" stroke-width="2.4" stroke-linejoin="round" marker-end="url(#a)" marker-start="url(#b)"/>
+<text x="40" y="1314" font-size="16" font-weight="400" fill="#4F5B47" text-anchor="start">Code checks every board and playbook. One that fails is repaired and tried again, up to 3 times.</text>
+</svg>

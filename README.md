@@ -6,7 +6,11 @@
 
 Describe an idea in five short answers. Prudex turns it into a board you can explore: who might buy, what could go wrong, who you are up against, which real companies tried something similar, and what to do next. It is built for ideas in the Indian market.
 
-[What you get](#what-you-get) · [What is real and what is simulated](#what-is-real-and-what-is-simulated) · [How it works](#how-it-works) · [Run it locally](#run-it-locally) · [Deploy](#deploy) · [Security and privacy](#security-and-privacy)
+[What you get](#what-you-get) · [What is real and what is simulated](#what-is-real-and-what-is-simulated) · [How it works](#how-it-works) · [Run it locally](#run-it-locally) · [Deploy](#deploy) · [Security and privacy](#security-and-privacy) · [Licence](#licence)
+
+> **Not open source.** You may download Prudex and run it for yourself. You may not change, share, sell or host it for others without permission. See the [licence](LICENSE).
+
+![A Prudex decision board: grey cards for what must be true, green for what helps, red for what could go wrong](docs/screenshot-board.jpg)
 
 ## What you get
 
@@ -19,6 +23,10 @@ Describe an idea in five short answers. Prudex turns it into a board you can exp
 - **Questions and export.** Ask about the whole board, or export a short investor brief as Markdown.
 
 If a brief is too vague, Prudex asks for more detail instead of guessing.
+
+![Simulated buyers on the left, competitor analysis in the middle and a buyer chat on the right](docs/screenshot-buyers-competitors.jpg)
+
+*Both screenshots show a sample idea: an attendance and salary app for small restaurants. The buyers are simulated.*
 
 ## What is real and what is simulated
 
@@ -35,17 +43,13 @@ Use the board to decide what to ask real buyers. It is not financial, legal or i
 
 ## How it works
 
-```mermaid
-flowchart LR
-    A[Your brief] --> B[Type of business]
-    B --> C[50 simulated buyers]
-    B --> D[Competitors and similar companies]
-    B --> E[How the idea works]
-    C --> F[Decision board]
-    D --> F
-    E --> F
-    F --> G[Founder playbook]
-```
+[![Prudex architecture: browser, Next.js server, FastAPI backend, and the data and services it uses](docs/architecture.svg)](docs/architecture.svg)
+
+1. **You describe the idea.** The browser sends your five answers to the Next.js server, which passes them to the backend.
+2. **The backend checks the brief.** If it is too vague, or the type of business is unclear, Prudex asks you before it goes on.
+3. **Three jobs run at the same time:** how the idea works, 50 simulated buyers, and competitors with similar real companies.
+4. **The results become a board.** Similar objections are grouped, then the decision board is written, then the founder playbook.
+5. **Code checks the result.** A board that fails is repaired and tried again, up to 3 times.
 
 The browser talks only to the Next.js server. A server-side proxy passes requests to the FastAPI backend and adds the API key, so the key never reaches the browser.
 
@@ -140,7 +144,7 @@ Do not add a `NEXT_PUBLIC_` prefix to these names. Next.js would then send the v
 
 ## Deploy
 
-There is no hosted version yet. To run your own, you need a container host for the backend, a Postgres database and a Next.js host for the frontend.
+There is no hosted version yet. The [licence](LICENSE) does not allow you to host Prudex for other people without written permission, so these steps are for the owners and anyone they approve. You need a container host for the backend, a Postgres database and a Next.js host for the frontend.
 
 1. **Make a shared secret**, for example with `openssl rand -hex 32`. Use it as `PRUDEX_API_KEY` on both sides.
 2. **Backend:** build the image with `docker build -t prudex-api backend/`. The build creates the search index, so the first one is slow. On the host, set `PRUDEX_ENV=production`, `PRUDEX_API_KEY`, `DATABASE_URL` and `PRUDEX_LLM_API_KEY`. The container listens on port 8000. Use `/health` to check that it is running and `/health/ready` to check the database.
@@ -207,6 +211,18 @@ backend/
 - India only. For an idea aimed at another country, Prudex shows a warning and treats it as an Indian version of the idea.
 - No user accounts, rate limits or hosted version yet.
 - Language models make mistakes. Check anything important with real buyers and the linked sources.
+
+## Licence
+
+Prudex is **not open source**. All rights are reserved by Naman and Shamik.
+
+| You may | You may not, without written permission |
+| --- | --- |
+| Download the code | Change it or build other works from it |
+| Run it for yourself, for non-commercial use or to evaluate it | Share, publish or sell it |
+| Edit settings files such as `.env` | Host it for other people or use it in another product |
+
+The [LICENSE](LICENSE) file has the full terms. This repository does not accept outside code, so please do not open pull requests.
 
 ## Credits
 

@@ -1,0 +1,52 @@
+Prudex Download and Run Licence
+
+Copyright (c) 2026 Naman (github.com/Namaha-51) and Shamik (github.com/shamikspeare).
+All rights reserved.
+
+Prudex is not open source. "Prudex" means the source code, prompts, pictures,
+documents and other files in this repository that belong to the copyright holders.
+
+1. What you may do
+
+   You may, free of charge:
+   a. view and download Prudex;
+   b. install and run it on computers you control, for your own personal,
+      non-commercial use or to evaluate it; and
+   c. change settings files, such as .env, and make the copies needed to do this.
+
+2. What you may not do
+
+   Without written permission from the copyright holders, you may not:
+   a. change Prudex or make other works from it, except for settings as above;
+   b. share, publish, sell, rent or sublicense Prudex or any part of it;
+   c. offer Prudex to other people as a hosted or paid service;
+   d. use Prudex or any part of it in another product; or
+   e. remove or change this licence or any copyright notice.
+
+   What you create by running Prudex, such as a board about your own idea,
+   is not restricted by this licence.
+
+3. GitHub
+
+   While this repository is public, GitHub's Terms of Service let other GitHub
+   users view it and fork it on GitHub. This licence gives no rights beyond
+   those terms and section 1.
+
+4. Other people's work
+
+   Third-party packages and data keep their own licences and terms. This
+   includes the npm and Python packages Prudex installs, the Wikidata records
+   (CC0) and the Y Combinator directory data. This licence does not change them.
+
+5. Ending
+
+   Your permission ends if you break this licence. You must then stop using
+   Prudex and delete your copies.
+
+6. No warranty
+
+   Prudex is provided "as is", without warranty of any kind. As far as the law
+   allows, the copyright holders are not liable for any loss or damage that
+   comes from using it.
+
+For any other use, ask the copyright holders first.
