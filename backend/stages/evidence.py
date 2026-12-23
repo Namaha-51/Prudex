@@ -3,9 +3,10 @@ from dataclasses import fields
 import re
 
 from core.brief import serialise_business_brief
+from core.offer import offer_text
 from core.schemas import StructuredBusinessInput
 from core.validators import clean_text
-from engines.case_engine import CaseMatch, evidence_packet, find_lookalikes, source_type_for
+from engines.case_engine import CaseMatch, evidence_packet, find_same_product, source_type_for
 
 
 def strip_unknown_case_ids(text: str, valid_ids: set[str]) -> tuple[str, list[str]]:
@@ -57,7 +58,7 @@ def real_case_block(competitor_foresight: dict) -> str:
 
 def lookalike_cases(brief: StructuredBusinessInput) -> list[CaseMatch]:
     try:
-        return find_lookalikes(serialise_business_brief(brief), k=8, min_dead=2)
+        return find_same_product(offer_text(brief.concept, brief.target_user), brief.concept, serialise_business_brief(brief))
     except Exception as error:  # corpus missing or vector store unavailable
         print(f"case retrieval unavailable: {error}")
         return []

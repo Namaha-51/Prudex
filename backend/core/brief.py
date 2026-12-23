@@ -17,31 +17,22 @@ CONVERSATIONAL_PREFIX = re.compile(
 )
 
 
-AUDIENCE_TAIL = re.compile(
-    r"\s+\b(?:for|targeting|aimed\s+at|built\s+for|designed\s+for)\b\s+.*$",
-    re.IGNORECASE,
-)
+MAX_FIELD_CHARS = 500
 
 
 def sanitize_concept(value: object) -> str:
-    """Turn conversational idea wording into a concise product noun phrase.
+    """The founder's idea in their own words, without a conversational opener such as "I want to build a".
 
-    This is deterministic rather than another LLM request, keeping the RAG
-    pipeline fast and preventing the raw phrasing from entering any prompt.
-    """
-    original = clean_text(value, 500).strip(" .,:;!?\"'")
+    Nothing else is changed: every later step reads this, so a cut or a swapped word here is lost for good."""
+    original = clean_text(value, MAX_FIELD_CHARS).strip(" .,:;!?\"'")
     candidate = CONVERSATIONAL_PREFIX.sub("", original)
-    candidate = AUDIENCE_TAIL.sub("", candidate)
-    candidate = re.sub(r"^(?:an?|the)\s+", "", candidate, flags=re.IGNORECASE)
-    candidate = re.sub(r"^early[\s-]+stage\s+", "", candidate, flags=re.IGNORECASE)
-    candidate = re.sub(r"\b(?:kind\s+of|sort\s+of|basically|really|just)\b", "", candidate, flags=re.IGNORECASE)
-    candidate = re.sub(r"\b(?:tool|app|product|solution)\b", "platform", candidate, flags=re.IGNORECASE)
-    candidate = re.sub(r"\bplatform\s+platform\b", "platform", candidate, flags=re.IGNORECASE)
-    candidate = clean_text(candidate, 120).strip(" .,:;!?\"'")
-    return candidate if len(re.findall(r"\S+", candidate)) >= 2 else original
+    if candidate != original:
+        candidate = re.sub(r"^(?:an?|the)\s+", "", candidate, flags=re.IGNORECASE)
+        candidate = candidate[:1].upper() + candidate[1:]
+    return candidate if len(candidate.split()) >= 2 else original
 
 
-def sanitize_descriptor(value: object, limit: int) -> str:
+def sanitize_descriptor(value: object, limit: int = MAX_FIELD_CHARS) -> str:
     """Remove conversational wrappers from non-concept brief fields."""
     original = clean_text(value, limit).strip(" .,:;!?\"'")
     text = original
@@ -53,10 +44,10 @@ def sanitize_input(brief: StructuredBusinessInput) -> StructuredBusinessInput:
     """Produce the professional brief used by RAG and all three LLM calls."""
     return StructuredBusinessInput(
         concept=sanitize_concept(brief.concept),
-        target_user=sanitize_descriptor(brief.target_user, 180),
-        core_problem=sanitize_descriptor(brief.core_problem, 320),
-        expected_price_point=sanitize_descriptor(brief.expected_price_point, 100),
-        acquisition_channel=sanitize_descriptor(brief.acquisition_channel, 180),
+        target_user=sanitize_descriptor(brief.target_user),
+        core_problem=sanitize_descriptor(brief.core_problem),
+        expected_price_point=sanitize_descriptor(brief.expected_price_point),
+        acquisition_channel=sanitize_descriptor(brief.acquisition_channel),
     )
 
 
@@ -90,6 +81,6 @@ def serialise_business_brief(brief: StructuredBusinessInput) -> str:
         f"Concept: {clean_text(brief.concept, 500)}",
         f"Target User: {clean_text(brief.target_user, 500)}",
         f"Core Problem: {clean_text(brief.core_problem, 500)}",
-        f"Expected Price Point: {clean_text(brief.expected_price_point, 200)}",
+        f"Expected Price Point: {clean_text(brief.expected_price_point, 500)}",
         f"Acquisition Channel: {clean_text(brief.acquisition_channel, 500)}",
     ))

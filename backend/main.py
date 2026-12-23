@@ -1,7 +1,7 @@
 """Prudex API entry point: `uvicorn main:app --reload` from backend/.
 
 Layout:
-  api/               HTTP routers (analysis, boards, health) and request guards
+  api/               HTTP routers (analysis, boards, interviews, health) and request guards
   pipeline.py        runs the stages in order with self-healing retries
   stages/            one module per pipeline stage (domain, personas, competitors, board, playbook, chat)
   prompts/           the model prompt for each stage
@@ -17,6 +17,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from api.boards import router as boards_router
 from api.health import router as health_router
+from api.interviews import router as interviews_router
 from api.routes import router as analysis_router
 from core.llm_client import describe as describe_llm
 from core.settings import Settings, load_settings
@@ -50,6 +51,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(health_router)
     app.include_router(analysis_router)
     app.include_router(boards_router)
+    app.include_router(interviews_router)
     return app
 
 

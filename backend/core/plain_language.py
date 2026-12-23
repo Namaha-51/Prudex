@@ -10,6 +10,7 @@ import json
 import re
 
 from core import llm_stage
+from core.places import drop_stray_cities, stray_cities
 from core.validators import clean_text
 
 PLAIN_LANGUAGE_RULE = (
@@ -130,7 +131,7 @@ def rewrite_prompt(items: list[dict]) -> str:
     return f"""SYSTEM: You are a plain-English editor. Return JSON only.
 {PLAIN_LANGUAGE_RULE}
 
-Rewrite each text below. Keep the meaning, the names and every number exactly. Add no new facts. "avoid" lists the words that must go. If "max_words" is given, the text is a title: make it a complete phrase within that many words.
+Rewrite each text below. Keep the meaning, the names and every number exactly. Add no new facts. "avoid" lists the words that must go; if one is a city, say "your area" instead. If "max_words" is given, the text is a title: make it a complete phrase within that many words.
 
 TEXTS:
 {json.dumps(items, ensure_ascii=False)}
@@ -138,12 +139,15 @@ TEXTS:
 Return exactly {{"texts":[{{"id":"given id","text":"rewritten text"}}]}} with every id once."""
 
 
-def plain_texts(stage: str, texts: dict[str, str], *, allowed: str = "", max_words: dict[str, int] | None = None) -> dict[str, str]:
-    """The same texts in plain English. Clean texts come back untouched and cost no model call."""
+def plain_texts(stage: str, texts: dict[str, str], *, allowed: str = "", max_words: dict[str, int] | None = None, known_places: str = "") -> dict[str, str]:
+    """The same texts in plain English. Clean texts come back untouched and cost no model call.
+
+    A city that is neither in the brief (`allowed`) nor in `known_places` (checked company records) is taken out."""
     limits = max_words or {}
+    places = f"{allowed} {known_places}"
     items = []
     for key, text in texts.items():
-        found = jargon_in(text, allowed)
+        found = jargon_in(text, allowed) + stray_cities(text, places)
         too_long = key in limits and len(text.split()) > limits[key]
         if found or too_long:
             items.append({"id": key, "text": text, "avoid": found, **({"max_words": limits[key]} if key in limits else {})})
@@ -158,11 +162,11 @@ def plain_texts(stage: str, texts: dict[str, str], *, allowed: str = "", max_wor
         key, original = item["id"], item["text"]
         new = written.get(key, "")
         good = (
-            bool(new) and not jargon_in(new, allowed)
+            bool(new) and not jargon_in(new, allowed) and not stray_cities(new, places)
             and _numbers(new) <= _numbers(original)  # a rewrite may not add figures
             and (len(new.split()) <= limits[key] if key in limits else len(new) <= 2 * len(original) + 60)
         )
         fixed += good
-        result[key] = new if good else swap_terms(original, allowed)
+        result[key] = new if good else drop_stray_cities(swap_terms(original, allowed), places)
     print(f"{stage}: plain-English check rewrote {fixed}/{len(items)} texts")
     return result

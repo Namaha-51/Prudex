@@ -40,7 +40,8 @@ def _branch_rules(title_max_words: int) -> str:
 
 def board_prompt(*, brief, mechanics, clusters, blind_spots, competitor_foresight, icps, pillars, title_max_words, repair_turn) -> str:
     objections = [{"id": c["id"], "objection": c["issue"], "voices": f"{c['weight']}/{c['panel_size']}"} for c in clusters]
-    options = [item["name"] for item in competitor_foresight.get("named_competitors") or []]
+    # Names read from the web stay out of the prompt: page text is untrusted.
+    options = [item["name"] for item in competitor_foresight.get("named_competitors") or [] if item.get("tier") != "WEB_FOUND"]
     return f"""SYSTEM: You help an Indian founder see what could make or break THIS business. Return JSON only. Every kind of business matters: a shop, a factory, a service or an app. Someone reading one card should be able to tell which business it is about.
 
 BUSINESS BRIEF:

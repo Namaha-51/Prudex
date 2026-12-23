@@ -1,0 +1,386 @@
+[
+ {
+  "truth": "GENERAL_BUSINESS",
+  "fields": {
+   "concept": "Family-run sweet shop making fresh mithai every morning",
+   "core_problem": "People nearby travel far for fresh sweets at festivals",
+   "target_user": "Families in Kanpur"
+  }
+ },
+ {
+  "truth": "GENERAL_BUSINESS",
+  "fields": {
+   "concept": "Poultry farm selling eggs and broiler chickens to local shops",
+   "core_problem": "Shops get irregular supply from far away",
+   "target_user": "Egg retailers in Namakkal"
+  }
+ },
+ {
+  "truth": "GENERAL_BUSINESS",
+  "fields": {
+   "concept": "Tailoring shop that stitches school uniforms",
+   "core_problem": "Parents wait weeks for uniforms before school opens",
+   "target_user": "Parents in Bhopal"
+  }
+ },
+ {
+  "truth": "GENERAL_BUSINESS",
+  "fields": {
+   "concept": "Dhaba on the highway with clean toilets and simple thalis",
+   "core_problem": "Truck drivers and families cannot find clean food stops",
+   "target_user": "Travellers on the Jaipur highway"
+  }
+ },
+ {
+  "truth": "GENERAL_BUSINESS",
+  "fields": {
+   "concept": "Hardware and paint shop giving credit to contractors",
+   "core_problem": "Contractors run short of cash in the middle of a job",
+   "target_user": "Small contractors in Nagpur"
+  }
+ },
+ {
+  "truth": "GENERAL_BUSINESS",
+  "fields": {
+   "concept": "Unit that makes paper plates and cups from areca leaves",
+   "core_problem": "Caterers want cheap plates that are not plastic",
+   "target_user": "Caterers in Shivamogga"
+  }
+ },
+ {
+  "truth": "GENERAL_BUSINESS",
+  "fields": {
+   "concept": "Beauty parlour for women in a small town",
+   "core_problem": "Women travel to the city for bridal make-up",
+   "target_user": "Women in Hazaribagh"
+  }
+ },
+ {
+  "truth": "GENERAL_BUSINESS",
+  "fields": {
+   "concept": "Two-wheeler repair garage with fixed prices",
+   "core_problem": "Riders do not trust mechanics to charge fairly",
+   "target_user": "Scooter owners in Madurai"
+  }
+ },
+ {
+  "truth": "GENERAL_BUSINESS",
+  "fields": {
+   "concept": "Mushroom growing in sheds, sold to hotels and vegetable vendors",
+   "core_problem": "Hotels get stale mushrooms from other states",
+   "target_user": "Hotels in Dehradun"
+  }
+ },
+ {
+  "truth": "GENERAL_BUSINESS",
+  "fields": {
+   "concept": "Flour mill that grinds wheat and spices while customers wait",
+   "core_problem": "Packaged flour is not fresh",
+   "target_user": "Households in Ludhiana"
+  }
+ },
+ {
+  "truth": "GENERAL_BUSINESS",
+  "fields": {
+   "concept": "Tent house renting chairs, lights and utensils for weddings",
+   "core_problem": "Families struggle to arrange everything from different places",
+   "target_user": "Families in Gorakhpur"
+  }
+ },
+ {
+  "truth": "GENERAL_BUSINESS",
+  "fields": {
+   "concept": "Wholesale vegetable trading from the mandi to small shops",
+   "core_problem": "Small shopkeepers cannot go to the mandi at 4 am",
+   "target_user": "Vegetable shops in Nashik"
+  }
+ },
+ {
+  "truth": "QUICK_COMMERCE",
+  "fields": {
+   "concept": "Fruit, milk and bread brought to the door in fifteen minutes from a small store in each area",
+   "core_problem": "Families run out of basics in the evening",
+   "target_user": "Flats in Gurugram"
+  }
+ },
+ {
+  "truth": "QUICK_COMMERCE",
+  "fields": {
+   "concept": "Rapid delivery of baby diapers and formula from neighbourhood stock rooms",
+   "core_problem": "New parents run out at night",
+   "target_user": "Parents in Hyderabad"
+  }
+ },
+ {
+  "truth": "B2B_SAAS",
+  "fields": {
+   "concept": "Software for housing societies to collect maintenance fees and log complaints, paid per flat",
+   "core_problem": "Committee members keep accounts in Excel",
+   "target_user": "Housing society committees in Pune"
+  }
+ },
+ {
+  "truth": "B2B_SAAS",
+  "fields": {
+   "concept": "App for wholesale distributors to take orders and track dues, monthly fee",
+   "core_problem": "Salesmen write orders on paper and lose them",
+   "target_user": "FMCG distributors in Surat"
+  }
+ },
+ {
+  "truth": "B2B_SAAS",
+  "fields": {
+   "concept": "Tool that writes and files GST returns for small exporters",
+   "core_problem": "Exporters miss dates and pay fines",
+   "target_user": "Small exporters in Moradabad"
+  }
+ },
+ {
+  "truth": "B2B_SAAS",
+  "fields": {
+   "concept": "Hostel management software for rooms, mess and fees",
+   "core_problem": "Wardens manage everything in registers",
+   "target_user": "Private hostels in Kota"
+  }
+ },
+ {
+  "truth": "MARKETPLACE",
+  "fields": {
+   "concept": "Website where people rent out wedding clothes to each other",
+   "core_problem": "Lehengas are worn once and are costly",
+   "target_user": "Brides and wardrobe owners in Delhi"
+  }
+ },
+ {
+  "truth": "MARKETPLACE",
+  "fields": {
+   "concept": "App connecting farmers with tractor owners who rent by the hour",
+   "core_problem": "Small farmers cannot buy tractors",
+   "target_user": "Farmers and tractor owners in Bihar"
+  }
+ },
+ {
+  "truth": "MARKETPLACE",
+  "fields": {
+   "concept": "Platform to find and book verified cooks and maids",
+   "core_problem": "Families do not know whom to trust",
+   "target_user": "Working couples and domestic workers in Mumbai"
+  }
+ },
+ {
+  "truth": "MARKETPLACE",
+  "fields": {
+   "concept": "Site where scrap dealers bid for factory waste",
+   "core_problem": "Factories get poor prices from one dealer",
+   "target_user": "Factories and scrap dealers in Faridabad"
+  }
+ },
+ {
+  "truth": "HARDWARE_CAPEX",
+  "fields": {
+   "concept": "Solar dryer machine for drying chillies and turmeric",
+   "core_problem": "Crops dried on roads get dirty and spoil",
+   "target_user": "Spice farmers in Guntur"
+  }
+ },
+ {
+  "truth": "HARDWARE_CAPEX",
+  "fields": {
+   "concept": "Battery swapping stand and battery packs for e-rickshaws",
+   "core_problem": "Drivers lose hours charging",
+   "target_user": "E-rickshaw drivers in Lucknow"
+  }
+ },
+ {
+  "truth": "HARDWARE_CAPEX",
+  "fields": {
+   "concept": "Low-cost machine that makes sanitary pads for village groups",
+   "core_problem": "Machines on the market are too costly",
+   "target_user": "Women's self-help groups in Odisha"
+  }
+ },
+ {
+  "truth": "HARDWARE_CAPEX",
+  "fields": {
+   "concept": "Device that shuts the water pump when the tank is full",
+   "core_problem": "Water overflows and pumps burn out",
+   "target_user": "Homeowners in Chennai"
+  }
+ },
+ {
+  "truth": "DEEPTECH",
+  "fields": {
+   "concept": "New battery chemistry using sodium in place of lithium",
+   "core_problem": "Lithium is imported and costly",
+   "target_user": "Battery makers in India"
+  }
+ },
+ {
+  "truth": "DEEPTECH",
+  "fields": {
+   "concept": "Gene-edited rice that needs less water, developed in our lab",
+   "core_problem": "Paddy uses too much groundwater",
+   "target_user": "Seed companies in Punjab"
+  }
+ },
+ {
+  "truth": "DEEPTECH",
+  "fields": {
+   "concept": "Radar satellites that spot illegal mining through clouds",
+   "core_problem": "Normal satellite photos fail in the monsoon",
+   "target_user": "State mining departments"
+  }
+ },
+ {
+  "truth": "CONSUMER_SOCIAL",
+  "fields": {
+   "concept": "App where cricket fans chat and make groups during matches",
+   "core_problem": "Fans have nowhere to talk ball by ball",
+   "target_user": "Young cricket fans"
+  }
+ },
+ {
+  "truth": "CONSUMER_SOCIAL",
+  "fields": {
+   "concept": "Matchmaking app for divorced people",
+   "core_problem": "Regular apps judge them",
+   "target_user": "Divorced adults in cities"
+  }
+ },
+ {
+  "truth": "CONSUMER_SOCIAL",
+  "fields": {
+   "concept": "Bhojpuri short comedy video app",
+   "core_problem": "Creators do not get seen on big apps",
+   "target_user": "Bhojpuri speakers"
+  }
+ },
+ {
+  "truth": "HYPERLOCAL_LOGISTICS",
+  "fields": {
+   "concept": "Shared trucks that carry small loads between cities",
+   "core_problem": "Small shippers pay for a full truck",
+   "target_user": "Small manufacturers in Rajkot"
+  }
+ },
+ {
+  "truth": "HYPERLOCAL_LOGISTICS",
+  "fields": {
+   "concept": "Bike riders who deliver parcels for local shops the same day",
+   "core_problem": "Shop owners send staff to deliver",
+   "target_user": "Shopkeepers in Indore"
+  }
+ },
+ {
+  "truth": "HYPERLOCAL_LOGISTICS",
+  "fields": {
+   "concept": "Refrigerated vans moving flowers and fish to city markets",
+   "core_problem": "Goods spoil on the way",
+   "target_user": "Flower growers and fishermen in Kerala"
+  }
+ },
+ {
+  "truth": "D2C_BRAND",
+  "fields": {
+   "concept": "Our own brand of cold-pressed hair oil sold on our website",
+   "core_problem": "Shop oils are mixed with mineral oil",
+   "target_user": "Women aged 25 to 40"
+  }
+ },
+ {
+  "truth": "D2C_BRAND",
+  "fields": {
+   "concept": "Handmade leather sandals brand sold on Instagram",
+   "core_problem": "Good Kolhapuris are hard to find in cities",
+   "target_user": "Young buyers in metros"
+  }
+ },
+ {
+  "truth": "D2C_BRAND",
+  "fields": {
+   "concept": "Sugar-free laddoo brand shipped across India",
+   "core_problem": "Diabetics miss sweets",
+   "target_user": "People with diabetes"
+  }
+ },
+ {
+  "truth": "D2C_BRAND",
+  "fields": {
+   "concept": "Cotton baby clothes label sold online",
+   "core_problem": "Synthetic baby clothes cause rashes",
+   "target_user": "New mothers"
+  }
+ },
+ {
+  "truth": "FINTECH",
+  "fields": {
+   "concept": "Gold loans at home for housewives",
+   "core_problem": "Women feel shy going to loan offices",
+   "target_user": "Housewives in Thrissur"
+  }
+ },
+ {
+  "truth": "FINTECH",
+  "fields": {
+   "concept": "App that lets auto drivers save ten rupees a day and earn interest",
+   "core_problem": "Drivers cannot save in a bank",
+   "target_user": "Auto drivers in Bengaluru"
+  }
+ },
+ {
+  "truth": "FINTECH",
+  "fields": {
+   "concept": "Crop insurance that pays automatically when rain fails",
+   "core_problem": "Claims take a year",
+   "target_user": "Cotton farmers in Vidarbha"
+  }
+ },
+ {
+  "truth": "HEALTHTECH",
+  "fields": {
+   "concept": "Video calls with skin doctors for small towns",
+   "core_problem": "The nearest skin doctor is hours away",
+   "target_user": "Patients in Jharkhand towns"
+  }
+ },
+ {
+  "truth": "HEALTHTECH",
+  "fields": {
+   "concept": "Nurses who visit old people at home after surgery",
+   "core_problem": "Families cannot manage dressing and injections",
+   "target_user": "Elderly patients in Kochi"
+  }
+ },
+ {
+  "truth": "HEALTHTECH",
+  "fields": {
+   "concept": "Dialysis centres with low prices in district towns",
+   "core_problem": "Patients travel three times a week",
+   "target_user": "Kidney patients in Bihar"
+  }
+ },
+ {
+  "truth": "EDTECH",
+  "fields": {
+   "concept": "Live online maths classes in Marathi for class 8 to 10",
+   "core_problem": "Good teachers are only in cities",
+   "target_user": "Students in rural Maharashtra"
+  }
+ },
+ {
+  "truth": "EDTECH",
+  "fields": {
+   "concept": "Bank exam coaching with daily tests on the phone",
+   "core_problem": "Coaching centres are costly",
+   "target_user": "Graduates preparing for bank jobs"
+  }
+ },
+ {
+  "truth": "EDTECH",
+  "fields": {
+   "concept": "Phonics and reading classes for small children",
+   "core_problem": "Children in English schools cannot read well",
+   "target_user": "Parents in Raipur"
+  }
+ }
+]

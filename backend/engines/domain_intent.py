@@ -199,7 +199,7 @@ _lock = Lock()
 _embedder = None
 
 
-def _embed(texts: list[str]) -> np.ndarray:
+def _load_embedder():
     global _embedder
     if _embedder is None:
         with _lock:
@@ -208,7 +208,11 @@ def _embed(texts: list[str]) -> np.ndarray:
                 embedder = ONNXMiniLM_L6_V2()
                 embedder.DOWNLOAD_PATH = EMBEDDING_CACHE_DIR  # reuse the model RAG already has
                 _embedder = embedder
-    vectors = np.asarray(_embedder(texts), dtype=np.float32)
+    return _embedder
+
+
+def _embed(texts: list[str]) -> np.ndarray:
+    vectors = np.asarray(_load_embedder()(texts), dtype=np.float32)
     norms = np.linalg.norm(vectors, axis=1, keepdims=True)
     return vectors / np.clip(norms, 1e-9, None)
 
@@ -216,6 +220,37 @@ def _embed(texts: list[str]) -> np.ndarray:
 def embed(texts: list[str]) -> np.ndarray:
     """Unit-length MiniLM sentence vectors; shared with other engines so the model loads once."""
     return _embed(texts)
+
+
+_short_tokenizer = None
+
+
+def embed_fast(texts: list[str]) -> np.ndarray:
+    """The same vectors as embed() without padding every text to 256 tokens: many times faster for short texts."""
+    global _short_tokenizer
+    _load_embedder()
+    if _short_tokenizer is None:
+        with _lock:
+            if _short_tokenizer is None:
+                # Its own copy, so other threads keep using the padded one.
+                tokenizer = type(_embedder.tokenizer).from_str(_embedder.tokenizer.to_str())
+                tokenizer.no_padding()
+                tokenizer.enable_truncation(256)
+                _short_tokenizer = tokenizer
+    out = np.zeros((len(texts), 384), dtype=np.float32)
+    order = sorted(range(len(texts)), key=lambda number: len(texts[number]))
+    for start in range(0, len(order), 16):
+        batch = order[start:start + 16]
+        encoded = [_short_tokenizer.encode(texts[number]) for number in batch]
+        ids = np.zeros((len(batch), max(len(item.ids) for item in encoded)), dtype=np.int64)
+        mask = np.zeros_like(ids)
+        for row, item in enumerate(encoded):
+            ids[row, :len(item.ids)], mask[row, :len(item.ids)] = item.ids, 1
+        hidden = _embedder.model.run(None, {"input_ids": ids, "attention_mask": mask, "token_type_ids": np.zeros_like(ids)})[0]
+        wide = mask[:, :, None].astype(np.float32)
+        mean = (hidden * wide).sum(axis=1) / np.clip(wide.sum(axis=1), 1, None)
+        out[batch] = mean / np.clip(np.linalg.norm(mean, axis=1, keepdims=True), 1e-9, None)
+    return out
 
 
 @lru_cache(maxsize=1)
@@ -335,6 +370,7 @@ def score(fields: dict[str, str], *, exclude_ids: frozenset[str] = frozenset(), 
         "level": level,
         "reason": reason,
         "ranked": ranked[:4],
+        "all_scores": per_domain,
         "evidence": {domain: [c._asdict() for c in rows[:2]] for domain, rows in by_domain.items()},
         "thresholds": {"gap": GAP_T, "tiny_gap": TINY_GAP_T, "prior_weight": PRIOR_WEIGHT},
     }

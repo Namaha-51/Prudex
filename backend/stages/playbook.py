@@ -87,9 +87,9 @@ def _with_texts(value: object, texts: dict[str, str], path: str = "") -> object:
     return texts.get(path, value)
 
 
-def plain_playbook(plan: dict, brief: StructuredBusinessInput, context: dict) -> dict:
+def plain_playbook(plan: dict, brief: StructuredBusinessInput, context: dict, known_places: str = "") -> dict:
     """The accepted playbook with jargon rewritten. A field the rewrite breaks keeps its accepted version."""
-    texts = plain_texts("stage-4-playbook", dict(_walk(plan)), allowed=" ".join(brief.model_dump().values()))
+    texts = plain_texts("stage-4-playbook", dict(_walk(plan)), allowed=" ".join(brief.model_dump().values()), known_places=known_places)
     plain = _with_texts(plan, texts)
     result = {key: plain[key] if field_check(key, plain[key], context)[1] == [] else plan[key] for key in plan}
     return FounderPlaybook.model_validate(result, context=context).model_dump()
@@ -137,7 +137,7 @@ def generate_founder_playbook(
         if all(key in accepted for key in required):
             try:
                 plan = FounderPlaybook.model_validate(accepted, context=context).model_dump()
-                return plain_playbook(plan, brief, context)
+                return plain_playbook(plan, brief, context, str([competitor_foresight.get("real_cases"), competitor_foresight.get("named_competitors")]))
             except ValidationError as error:  # cross-field rule; ask again for everything it names
                 problems.append(clean_text(str(error), 400))
                 accepted.clear()

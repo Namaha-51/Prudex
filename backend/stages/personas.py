@@ -3,7 +3,9 @@ from concurrent.futures import ThreadPoolExecutor
 import re
 
 from core import llm_stage
-from core.config import ALL_SENTIMENTS, CITY_ALIASES, EXTRA_BRIEF_CITIES, ICP_MARKETS, OBJECTOR_SENTIMENTS, OPEN_SENTIMENTS, PANEL_GIVEN_NAMES, PANEL_SOURCE, PANEL_SURNAMES, PERSONALITY_TYPES, PERSONA_TIERS
+from core.brief_facts import brief_facts
+from core.config import ALL_SENTIMENTS, OBJECTOR_SENTIMENTS, OPEN_SENTIMENTS, PANEL_GIVEN_NAMES, PANEL_SOURCE, PANEL_SURNAMES, PERSONALITY_TYPES, PERSONA_TIERS
+from core.places import CITY_REGIONS, drop_stray_cities, named_cities
 from core.schemas import DomainPhysics, StructuredBusinessInput
 from core.validators import clean_text, normalise_title_text
 from engines.case_engine import CaseMatch
@@ -12,17 +14,9 @@ from stages.evidence import lookalike_cases
 
 
 def brief_markets(brief: StructuredBusinessInput) -> list[tuple[str, str]]:
-    """Cities named in the brief; personas stay there instead of touring India."""
-    text = " ".join(brief.model_dump().values()).lower()
-    regions = {**dict(ICP_MARKETS), **dict(EXTRA_BRIEF_CITIES)}
-    found: list[str] = []
-    for city in regions:
-        if city.lower() in text and city not in found:
-            found.append(city)
-    for alias, city in CITY_ALIASES.items():
-        if re.search(rf"\b{alias}\b", text) and city not in found:
-            found.append(city)
-    return [(city, regions[city]) for city in found]
+    """The places the brief names, else just India. A buyer is never put in a city the founder did not mention."""
+    cities = named_cities(" ".join(brief.model_dump().values()))
+    return [(city, CITY_REGIONS[city]) for city in cities] or [(brief_facts(brief).place or "India", "India")]
 
 
 def fallback_segments(brief: StructuredBusinessInput, physics: DomainPhysics) -> list[dict]:
@@ -94,12 +88,14 @@ def generate_segments(brief: StructuredBusinessInput, physics: DomainPhysics, ca
     """STAGE 1a — split the brief's target user into five concrete buying segments."""
     prompt = segments_prompt(brief=brief, cases=cases, physics=physics)
     result = llm_stage.stage_model_json("stage-1a-segments", prompt, num_predict=1400, temperature=0.3, read_timeout=240) or {}
-    return normalise_segments(result.get("segments"), brief, physics, {case.id for case in cases})
+    segments = normalise_segments(result.get("segments"), brief, physics, {case.id for case in cases})
+    brief_text = " ".join(brief.model_dump().values())
+    return [{key: drop_stray_cities(value, brief_text, "their area") if isinstance(value, str) else value for key, value in segment.items()} for segment in segments]
 
 
 def segment_persona_slots(segments: list[dict], brief: StructuredBusinessInput, physics: DomainPhysics) -> list[dict]:
     """5 segments x 10 personality types = 50 distinct people."""
-    markets = brief_markets(brief) or list(ICP_MARKETS)
+    markets = brief_markets(brief)
     segment_type = "CONSUMER" if physics.customer_mode == "B2C" else "B2B"
     slots: list[dict] = []
     for segment_index, segment in enumerate(segments):
@@ -228,7 +224,9 @@ def voice_segment(brief: StructuredBusinessInput, segment_slots: list[dict]) -> 
     # one wait, so allow a long read.
     result = llm_stage.stage_model_json(f"stage-1b-voices-{segment['segment_index'] + 1}", prompt, num_predict=1500, temperature=0.75, read_timeout=360)
     raw = result.get("personas") if isinstance(result, dict) and isinstance(result.get("personas"), list) else []
-    return {clean_text(item.get("id"), 80): item for item in raw if isinstance(item, dict)}
+    brief_text = " ".join(brief.model_dump().values())
+    return {clean_text(item.get("id"), 80): {key: drop_stray_cities(value, brief_text, "my area") if isinstance(value, str) else value for key, value in item.items()}
+            for item in raw if isinstance(item, dict)}
 
 
 def generate_icp_personas(brief: StructuredBusinessInput, physics: DomainPhysics) -> list[dict]:

@@ -19,6 +19,8 @@ import re
 from functools import lru_cache
 from threading import Lock
 
+from core.offer import stem
+
 try:
     import chromadb
     from chromadb.config import Settings
@@ -45,6 +47,15 @@ MIN_SIMILARITY = 0.45
 # Lexical fallback (no chromadb): minimum shared words and overlap ratio.
 LEXICAL_MIN_SHARED = 3
 LEXICAL_MIN_OVERLAP = 0.2
+# "Sells the same thing" cutoffs. Chosen by hand from the matches of 16 made-up ideas, not learned: at 0.48
+# real matches such as SalaryBox for an attendance app stay, and MilkRun for a poultry farm goes. An idea
+# with a single specific word ("billing") proves less, so it needs a closer meaning.
+MIN_SAME_PRODUCT = 0.48
+MIN_SAME_PRODUCT_ONE_WORD = 0.55
+MAX_CHECKED = 40  # companies whose text is compared, nearest first; keeps this to about two seconds
+GENERIC_OFFER_WORDS = tuple(
+    "software website system centre center company new based fixed store make making made box class sell selling "
+    "verified style hour minute day fresh quality rate".split())
 
 STOPWORDS = frozenset(
     "a an and are as at be by for from in into is it of on or our the their them this to "
@@ -118,6 +129,28 @@ def _document(record: dict) -> str:
         record["name"], record["one_liner"], record["description"],
         record["industry"], record["subindustry"], " ".join(record.get("tags") or []),
     )))
+
+
+def _offer_roots(text: str) -> set[str]:
+    """Specific word roots: cook, cooks and cooking are one. Generic words such as "app" or "shop" are left out."""
+    roots = set()
+    for word in re.findall(r"[a-z]+", text.lower()):
+        root = stem(word)
+        if len(word) < 3 or root in _generic_roots():
+            continue
+        for ending in ("ing", "er", "ed", "al"):
+            if root.endswith(ending) and len(root) - len(ending) >= 4:
+                root = root[:-len(ending)]
+                break
+        if root not in _generic_roots():
+            roots.add(root)
+    return roots
+
+
+@lru_cache(maxsize=1)
+def _generic_roots() -> frozenset[str]:
+    from engines.market_scoring import COMMON_WORDS, GENERIC_WORDS, WEAK_MATCH_WORDS
+    return frozenset(stem(word) for word in (*COMMON_WORDS, *GENERIC_WORDS, *WEAK_MATCH_WORDS, *STOPWORDS, *GENERIC_OFFER_WORDS))
 
 
 def _mentions_india(text: str) -> bool:
@@ -251,6 +284,45 @@ class CaseEngine:
             picked.sort(key=lambda item: item[0], reverse=True)
         return [self._to_match(record, sim) for _, record, sim in picked]
 
+    def same_product(self, offer: str, concept: str, wants_india: bool, k: int = 8, min_dead: int = 2) -> list[CaseMatch]:
+        """Real companies that sell what the founder sells. Few or none rather than a loose match.
+
+        Two gates, both needed: the company's own text shares the offer's specific words, and its meaning is
+        close to the offer AND to the whole idea (so billing for hospitals does not match billing for shops)."""
+        wanted = _offer_roots(offer)
+        if not wanted:
+            return []
+        if self.collection is None:
+            near = [record["id"] for record in self.records]
+        else:
+            near = self.collection.query(query_texts=[offer], n_results=CANDIDATE_POOL, include=[])["ids"][0]
+        rows = []
+        for rid in near:
+            record = self.by_id.get(rid)
+            if record is not None and len(wanted & _offer_roots(_document(record))) >= min(2, len(wanted)):
+                rows.append(record)
+        if not rows or self.collection is None:  # no meaning check possible: claim nothing
+            return []
+        rows = rows[:MAX_CHECKED]
+        from engines import domain_intent  # imported here: it loads this module
+        short = [record["one_liner"] or record["description"][:200] for record in rows]
+        long = [f"{record['one_liner']}. {record['description'][:250]}" for record in rows]
+        vectors = domain_intent.embed_fast([offer, concept, *short, *long])
+        sims = vectors[2:] @ vectors[:2].T
+        closest = [[max(float(sims[row][side]), float(sims[row + len(rows)][side])) for side in (0, 1)] for row in range(len(rows))]
+        cutoff = MIN_SAME_PRODUCT if len(wanted) > 1 else MIN_SAME_PRODUCT_ONE_WORD
+        ranked = []
+        for record, sides in zip(rows, closest):
+            if min(sides) >= cutoff:
+                at_home = wants_india and any("India" in region for region in record.get("regions") or [])
+                ranked.append((min(sides) + (0.05 if at_home else 0), record, min(sides)))
+        ranked.sort(key=lambda item: item[0], reverse=True)
+        picked = ranked[:k]
+        dead_missing = min_dead - sum(1 for _, record, _ in picked if record["status"] == "Inactive")
+        extra = [item for item in ranked[k:] if item[1]["status"] == "Inactive"][:max(0, dead_missing)]
+        picked = picked[:k - len(extra)] + extra  # everything here already passed both gates
+        return [self._to_match(record, similarity) for _, record, similarity in picked]
+
     @staticmethod
     def _to_match(record: dict, similarity: float) -> CaseMatch:
         return CaseMatch(
@@ -297,6 +369,17 @@ def _cached_lookalikes(brief_text: str, k: int, min_dead: int, min_similarity: f
             if _engine is None:
                 _engine = CaseEngine()
     return tuple(_engine.find_lookalikes(brief_text, k=k, min_dead=min_dead, min_similarity=min_similarity))
+
+
+@lru_cache(maxsize=64)
+def _cached_same_product(offer: str, concept: str, wants_india: bool) -> tuple[CaseMatch, ...]:
+    from engines import domain_intent
+    return tuple(domain_intent._case_engine().same_product(offer, concept, wants_india))
+
+
+def find_same_product(offer: str, concept: str, brief_text: str) -> list[CaseMatch]:
+    """Real companies selling the same thing. Cached: the pipeline asks for the same brief in several stages."""
+    return list(_cached_same_product(offer, concept, _mentions_india(brief_text)))
 
 
 def find_lookalikes(

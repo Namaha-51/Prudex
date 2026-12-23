@@ -197,8 +197,8 @@ def drop_company_claims(cards: dict[str, dict], cases: list[dict], brief_text: s
             card["steps"] = [step for step in card["steps"] if not named.search(step)] or list(card["spare_steps"])
 
 
-def make_cards_plain(cards: dict[str, dict], brief_text: str) -> None:
-    """Run the jargon check over everything the founder reads on the cards."""
+def make_cards_plain(cards: dict[str, dict], brief_text: str, known_places: str = "") -> None:
+    """Run the jargon and place checks over everything the founder reads on the cards."""
     texts: dict[str, str] = {}
     for card_id, card in cards.items():
         if card["level"] > 1:
@@ -208,7 +208,7 @@ def make_cards_plain(cards: dict[str, dict], brief_text: str) -> None:
             texts[f"{card_id}.analysis"] = card["analysis"]
         texts.update({f"{card_id}.step{n}": step for n, step in enumerate(card["steps"])})
     limits = {key: NODE_TITLE_MAX_WORDS for key in texts if key.endswith(".title")}
-    plain = plain_texts("stage-3-board", texts, allowed=brief_text, max_words=limits)
+    plain = plain_texts("stage-3-board", texts, allowed=brief_text, max_words=limits, known_places=known_places)
     for card_id, card in cards.items():
         if card["level"] > 1:
             title = clean_title(plain[f"{card_id}.title"])
@@ -297,7 +297,7 @@ def _generate_friction_graph_once(
         print(f"stage-3-board kept {len(branches) - rebuilt}/{len(branches)} model branches; written from the brief: {rebuilt}; dropped: {'; '.join(rejected)[:400]}")
     cards = build_cards(branches, result.get("pillars"), facts, watch_out)
     drop_company_claims(cards, competitor_foresight.get("real_cases") or [], brief_text)
-    make_cards_plain(cards, brief_text)
+    make_cards_plain(cards, brief_text, known_places=str([competitor_foresight.get("real_cases"), competitor_foresight.get("named_competitors")]))
     changed = remove_repeats(cards)
     if changed:
         print(f"stage-3-board: replaced {changed} repeated titles or steps on the finished board")

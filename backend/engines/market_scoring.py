@@ -8,8 +8,7 @@ the real-company lookalikes from case_engine, and turns that evidence into:
   service, retail, manufacturing, building materials, local services);
 * a competitor set in up to four tiers (MNC, traditional, local habit, startup);
   a tier the brief gives no evidence for stays empty;
-* saturation and confidence computed from the evidence, with an evidence level
-  that caps confidence when the evidence is thin;
+* saturation computed from the evidence (confidence is in engines/confidence.py);
 * a durability read and a short 1 / 5 / 10+ year timeline;
 * brief checks: "unclear idea" for gibberish or very vague briefs, and an
   India-only warning when the brief points at another country.
@@ -22,6 +21,7 @@ import json
 from pathlib import Path
 import re
 
+from core.offer import offer_text
 from engines.competitor_pool import (
     COMMON_CHANNEL_WORDS,
     FOREIGN_MARKERS,
@@ -190,12 +190,33 @@ def brief_quality(brief: object) -> dict:
     }
 
 
-def detect_sector(brief: object) -> tuple[str, dict[str, int]]:
-    """Best competitor_pool sector by whole-word keyword hits; '' when nothing matches."""
-    text = normalise(" ".join(brief_dict(brief).values()))
+def offer_words(brief: object) -> str:
+    """What is sold, ready for matching. Words that only describe the buyer are left out (core/offer.py)."""
+    fields = brief_dict(brief)
+    return normalise(offer_text(fields["concept"], fields["target_user"]))
+
+
+# Types that can carry a traditional trade: a marketplace for tiffins is still about food. Software sold to
+# restaurants is not, so any other type keeps its own sector.
+TRADE_CARRIERS = frozenset({"GENERAL_BUSINESS", "QUICK_COMMERCE", "MARKETPLACE", "D2C_BRAND", "CONSUMER_SOCIAL", "HYPERLOCAL_LOGISTICS"})
+
+
+def detect_sector(brief: object, domain: str = "") -> tuple[str, dict[str, int]]:
+    """The trade of what is SOLD, by whole-word keyword hits; '' when nothing matches.
+
+    `domain` is the business type already chosen, when known: it settles ties such as "restaurant software"."""
+    text = offer_words(brief)
     scores = {sector: len(hits(text, keywords)) for sector, keywords in SECTOR_KEYWORDS}
-    best = max(scores.items(), key=lambda item: item[1])
-    return (best[0] if best[1] > 0 else ""), scores
+
+    def best(sectors) -> str:
+        top = max(sectors, key=lambda sector: scores[sector], default="")
+        return top if top and scores[top] > 0 else ""
+
+    if not domain:
+        return best(scores), scores
+    trade = best([sector for sector in scores if sector in TRADITIONAL_SECTORS]) if domain in TRADE_CARRIERS else ""
+    same = best([sector for sector in scores if SECTOR_META[sector]["domain"] == domain])
+    return trade or same or ("" if domain == "GENERAL_BUSINESS" else domain), scores
 
 
 # Words that describe nothing specific about a business. A brief whose concept,
@@ -276,9 +297,6 @@ def india_warning(brief: object) -> str:
 # Competitors by tier
 # ---------------------------------------------------------------------------
 
-# Brief fields that say what the buyer needs. The founder's own sales channel and price are left
-# out: selling through WhatsApp groups does not make WhatsApp a competitor.
-COMPETITOR_FIELDS = ("concept", "target_user", "core_problem")
 # Pool keywords too common to prove a match alone ("shop" matched every retailer in India).
 WEAK_MATCH_WORDS = frozenset(
     "shop shops store general local home time service services business online price products small customer support "
@@ -294,8 +312,10 @@ def match_tiers(sector: str, brief: object) -> dict[str, list[dict]]:
     An entry needs at least one specific keyword hit. A tier with no real match stays empty:
     nothing is added to fill it.
     """
-    fields = brief_dict(brief)
-    text = normalise(" ".join(fields[key] for key in COMPETITOR_FIELDS))
+    # The sector is the trade of what is SOLD, so its sellers may match on the offer or on the problem it solves
+    # ("restaurant food is oily" brings in food delivery apps). The buyer, the sales channel and the price never
+    # count: a restaurant that buys an attendance app does not make Haldiram's a rival.
+    text = f"{offer_words(brief)} {normalise(brief_dict(brief)['core_problem'])}"
     entries = list(POOL.get(sector or "GENERAL_BUSINESS") or POOL.get("GENERAL_BUSINESS") or ()) + list(LOCAL_HABITS)
     by_tier: dict[str, list[dict]] = {tier: [] for tier in TIERS}
     for name, tier, what, strength, keywords in entries:
@@ -312,11 +332,16 @@ def match_tiers(sector: str, brief: object) -> dict[str, list[dict]]:
     return by_tier
 
 
+def sells_in_india(case) -> bool:
+    """A similar company abroad shows what happened to the idea, but it does not take this founder's buyers."""
+    return any("India" in region for region in getattr(case, "regions", None) or [])
+
+
 def startup_lane_from_cases(cases: list, limit: int = 3) -> list[dict]:
-    """Live real-company lookalikes (YC) go in the startup lane, with their source."""
+    """Live Indian lookalikes go in the startup lane, with their source."""
     rows = []
     for case in cases:
-        if getattr(case, "status", "") not in LIVE_STATUSES:
+        if getattr(case, "status", "") not in LIVE_STATUSES or not sells_in_india(case):
             continue
         rows.append({
             "name": case.name, "tier": STARTUP, "what_it_does": case.one_liner or case.description[:160],
@@ -341,12 +366,12 @@ def case_strength(case) -> int:
 # ---------------------------------------------------------------------------
 
 def compute_scores(brief: object, sector: str, tiers: dict[str, list[dict]], cases: list) -> dict:
-    """Saturation, confidence and evidence level from this brief's own evidence."""
+    """How crowded the market is, from this brief's own evidence. Confidence lives in engines/confidence.py."""
     quality = brief_quality(brief)
     meta = SECTOR_META.get(sector or "GENERAL_BUSINESS", SECTOR_META["GENERAL_BUSINESS"])
     matched = [row for rows in tiers.values() for row in rows if row["matched"] and row.get("case") is None]
-    live_cases = [c for c in cases if getattr(c, "status", "") in LIVE_STATUSES]
-    dead_cases = [c for c in cases if getattr(c, "status", "") == "Inactive"]
+    live_cases = [c for c in cases if getattr(c, "status", "") in LIVE_STATUSES and sells_in_india(c)]
+    dead_cases = [c for c in cases if getattr(c, "status", "") == "Inactive" and sells_in_india(c)]
     tier_counts = {tier: sum(1 for row in rows if row["matched"]) for tier, rows in tiers.items()}
 
     # Incumbent strength: mean strength of the competitors this brief actually matched
@@ -364,65 +389,18 @@ def compute_scores(brief: object, sector: str, tiers: dict[str, list[dict]], cas
     saturation = round(incumbent_strength * 0.5 + category_density * 0.5)
     formula = (
         f"{saturation} is halfway between how strong the other options are ({incumbent_strength}) and how many there are ({category_density}). "
-        + (f"Strength is the average of {len(strength_rows)} options found by matching the words in your brief. " if strength_rows
+        + (f"Strength is the average of {len(strength_rows)} options that match what you sell. " if strength_rows
            else "No option in our list matched your brief, so strength is set to a neutral 50. ")
         + f"The count uses what is usual for this trade ({meta['density']}), {len(matched)} matched options, "
-        f"{len(live_cases)} similar companies still open and {len(dead_cases)} that shut down. "
+        f"{len(live_cases)} similar Indian companies still open and {len(dead_cases)} that shut down. "
         "Options suggested by AI are not counted."
     )
 
-    # Confidence in these numbers (not in the idea).
-    confidence = round(
-        10
-        + 4 * min(len(matched), 8)
-        + 3 * min(len(live_cases), 5)
-        + 2 * min(len(dead_cases), 3)
-        + 0.2 * quality["specificity"]
-        + (5 if sector else 0)
-    )
-    thin = (len(matched) < 3 and not cases) or quality["specificity"] < 45 or not sector
-    if thin:
-        evidence_level = "low"
-        confidence = min(confidence, 35)
-    elif len(matched) >= 5 and len(cases) >= 2 and quality["specificity"] >= 70:
-        evidence_level = "high"
-    else:
-        evidence_level = "medium"
-        confidence = min(confidence, 70)
-    confidence = max(5, min(90, confidence))
-
-    reasons = []
-    if not sector:
-        reasons.append("we could not tell which trade this is")
-    if len(matched) < 3:
-        reasons.append(f"{len(matched) or 'no'} option{'s' if len(matched) != 1 else ''} in our list matched your brief")
-    if not cases:
-        reasons.append("no similar real company was found")
-    if quality["specificity"] < 45:
-        reasons.append("the brief is vague")
-    if evidence_level == "low":
-        note = (
-            "We have little to go on (" + "; ".join(reasons or ["few signs"]) + "). Treat the crowding score as a rough guess "
-            "and ask real buyers what they use today."
-        )
-    elif evidence_level == "medium":
-        note = (
-            f"Based on {len(matched)} matched options, {len(live_cases)} similar companies still open and {len(dead_cases)} "
-            "that shut down. Good enough to plan your questions for buyers, not to quote as fact."
-        )
-    else:
-        note = (
-            f"Based on {len(matched)} matched options, {len(live_cases)} similar companies still open, "
-            f"{len(dead_cases)} that shut down, and a detailed brief."
-        )
     return {
         "incumbent_strength": incumbent_strength,
         "category_density": category_density,
         "saturation_index": saturation,
         "saturation_formula": formula,
-        "confidence": confidence,
-        "evidence_level": evidence_level,
-        "evidence_note": note,
         "evidence_counts": {
             "matched_competitors": len(matched),
             "by_tier": tier_counts,
@@ -462,16 +440,16 @@ def plain_timeline(sector: str, tiers: dict[str, list[dict]], durability: dict, 
     incumbent = (tiers.get(MNC) or tiers.get(TRAD) or [{"name": "the biggest local player"}])[0]["name"]
     crowded = saturation >= 65
     year_1 = (
-        f"Get your first paying buyers to move away from {habit[:1].lower() + habit[1:]}. If they will not switch at your price, change the offer before you spend on ads or staff."
+        f"Some buyers may move away from {habit[:1].lower() + habit[1:]} if your offer suits them. If they do not switch at your price, change the offer before you spend on ads or staff."
     )
     year_5 = (
-        f"{'This is a crowded trade. ' if crowded else ''}{incumbent[:1].upper() + incumbent[1:]} can copy what buyers see. "
-        f"You will need buyers who keep coming back, better terms, or local contacts it does not have."
+        f"{'This is a crowded trade. ' if crowded else ''}{incumbent[:1].upper() + incumbent[1:]} may copy what works for you. "
+        f"You could stay ahead if buyers keep coming back, or if you have better terms or local contacts."
     )
     if durability["score"] >= 65:
-        year_10 = f"Demand in {meta['label'].lower()} should still be there; the sellers who last will have loyal buyers and low costs."
+        year_10 = f"Demand in {meta['label'].lower()} may still be there. Lasting could depend on loyal buyers and low costs."
     else:
-        year_10 = f"Demand in {meta['label'].lower()} changes fast. Expect to change what you sell, or how you sell it, at least once in 10 years."
+        year_10 = f"Demand in {meta['label'].lower()} may change fast. You might have to change what you sell, or how you sell it."
     return {"year_1": year_1, "year_5": year_5, "year_10_plus": year_10}
 
 
@@ -486,9 +464,9 @@ def tiered_competitor_rows(sector: str, brief: object, cases: list) -> dict[str,
     return tiers
 
 
-def market_read(brief: object, cases: list) -> dict:
+def market_read(brief: object, cases: list, domain: str = "") -> dict:
     """One call for the competitor stage: sector, tiers, scores, durability, timeline, warning."""
-    sector, sector_scores = detect_sector(brief)
+    sector, sector_scores = detect_sector(brief, domain)
     tiers = tiered_competitor_rows(sector, brief, cases)
     scores = compute_scores(brief, sector, tiers, cases)
     durability = durability_read(brief, sector)

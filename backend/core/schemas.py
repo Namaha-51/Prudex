@@ -5,6 +5,7 @@ from typing import Literal
 from pydantic import BaseModel, Field, ValidationInfo, model_validator
 
 from engines.case_engine import source_type_for
+from engines.confidence import ConfidenceInputs, ConfidencePart, score as confidence_score
 from core.validators import SEMANTIC_TEMPLATE_EVASION_ERROR, contains_banned_semantic_template, contains_explicit_numeric_benchmark, contains_raw_brief_substring, normalise_solution_text, normalise_title_text, repeated_terminal_suffix_detected, semantic_atoms, semantic_template_evasion_detected, serialise_suggested_solution, solution_steps, solutions_share_boilerplate
 
 
@@ -363,6 +364,19 @@ class CompetitorProfile(BaseModel):
     founder_move: str = ""
     what_it_does: str = ""
     matched_to_brief: bool = False
+    # Online check (engines/competitor_check.py), set by code. "not_checked" on boards saved before it existed.
+    web_status: Literal["found", "not_found", "not_checked"] = "not_checked"
+    web_url: str = ""
+    web_checked_on: str = ""
+    web_note: str = ""
+    # A price copied exactly from the company's own page at web_url.
+    web_price: str = ""
+
+    @model_validator(mode="after")
+    def web_claims_need_a_link(self) -> "CompetitorProfile":
+        if (self.web_status == "found") != bool(self.web_url) or (self.web_price and not self.web_url):
+            raise ValueError("A company found online needs its link, and a price needs the page it came from.")
+        return self
 
     @model_validator(mode="after")
     def reject_competitor_templates(self) -> "CompetitorProfile":
@@ -391,7 +405,7 @@ class CompetitorProfile(BaseModel):
 
 class IndiaMarketGrounding(BaseModel):
     id: str
-    source_family: Literal["YC", "INC42", "LOCAL_WORKFLOW", "FOUNDER_RESEARCH"]
+    source_family: Literal["YC", "INC42", "LOCAL_WORKFLOW", "FOUNDER_RESEARCH", "WEB_PAGE"]
     source_reference: str
     source_url: str = ""
     claim_or_research_angle: str
@@ -450,12 +464,15 @@ class CompetitorForesight(BaseModel):
     foresight_timeline: ForesightTimeline
     # Closest real companies (YC startups + Wikidata businesses) with factual outcomes and links.
     real_cases: list[RealCase] = Field(default_factory=list)
-    # How much to trust the scores above, computed from this brief's evidence
-    # (market_scoring.compute_scores). Unknown evidence defaults to low.
+    # How much real evidence is behind the board (engines/confidence.py). Not the chance of success.
     confidence: int = Field(default=20, ge=0, le=100)
     evidence_level: Literal["low", "medium", "high"] = "low"
     evidence_note: str = "Scores were not computed from brief evidence; treat them as a rough guess."
     evidence_counts: dict = Field(default_factory=dict)
+    # The facts the confidence is computed from, and the parts that add up to it.
+    confidence_inputs: ConfidenceInputs | None = None
+    confidence_parts: list[ConfidencePart] = Field(default_factory=list)
+    web_check: dict = Field(default_factory=dict)
     sector: str = ""
     sector_label: str = ""
     # Durability read: {"score": int, "note": str}.
@@ -487,6 +504,16 @@ class CompetitorForesight(BaseModel):
             raise ValueError(SEMANTIC_TEMPLATE_EVASION_ERROR)
         return self
 
+    @model_validator(mode="after")
+    def confidence_comes_from_the_facts(self) -> "CompetitorForesight":
+        """The guard: whatever score arrives is replaced by the one computed from the facts."""
+        result = confidence_score(self.confidence_inputs or ConfidenceInputs())
+        self.confidence = result["confidence"]
+        self.evidence_level = result["evidence_level"]
+        self.evidence_note = result["evidence_note"]
+        self.confidence_parts = [ConfidencePart(**part) for part in result["confidence_parts"]]
+        return self
+
 
 class DomainPhysics(BaseModel):
     """The non-negotiable economic laws inherited by every downstream stage."""
@@ -505,6 +532,9 @@ class DomainPhysics(BaseModel):
     competitor_lenses: list[str] = Field(min_length=2, max_length=5)
     forbidden_mechanics: list[str] = Field(min_length=2, max_length=5)
     classification_rationale: str
+    # How likely the picked type is: measured by engines/business_type.py, never by a language model.
+    type_probability: float | None = None
+    type_source: Literal["model", "founder", "unknown"] = "unknown"
     # competitor_pool sector (e.g. AGRI_DAIRY) behind the domain, if any.
     sector: str = ""
     sector_label: str = ""

@@ -4,12 +4,13 @@ import re
 from core import llm_stage
 from core.brief import serialise_business_brief
 from core.config import DOMAIN_KEYWORDS, DOMAIN_RULES
-from core.schemas import ClarificationNeeded, DomainPhysics, StructuredBusinessInput
+from core.schemas import DomainPhysics, StructuredBusinessInput
 from core.validators import clean_text
-from engines import domain_intent
+from engines import business_type, domain_intent
 from engines.competitor_pool import SECTOR_META
+from engines.confidence import FOUNDER_CHOICE
 from engines.market_scoring import TRADITIONAL_SECTORS, brief_quality, detect_sector
-from prompts.domain import domain_classifier_prompt, domain_vote_prompt
+from prompts.domain import domain_classifier_prompt
 
 
 def classify_domain_physics(
@@ -22,13 +23,12 @@ def classify_domain_physics(
     """STAGE 0: pick the domain.
 
     Order of authority: the user's own answer (domain_choice) > the embedding
-    match from domain_intent (confidence = gap between the top two domains) >
+    calibrated probability from engines/business_type (a low one asks the user) >
     the older keyword + llama path, kept only as a fallback when embeddings are
     unavailable. Keywords never veto the embedding pick, and a traditional
-    sector (dairy, food...) stays the buyer's industry instead of replacing it.
+    sector (dairy, food...) only counts when it is what the founder sells.
     """
     brief_text = serialise_business_brief(brief)
-    sector, _sector_scores = detect_sector(brief)
     if domain_choice or intent:
         if domain_choice:
             detected = domain_choice
@@ -36,17 +36,10 @@ def classify_domain_physics(
         else:
             detected = intent["domain"]
             rationale = (
-                f"Matched by meaning to '{domain_intent.DOMAIN_LABELS[detected]}' (similarity {intent['top']:.2f}, "
-                f"{intent['gap']:.2f} ahead of '{domain_intent.DOMAIN_LABELS[intent['runner_up']]}')."
+                f"Matched by meaning to '{domain_intent.DOMAIN_LABELS[detected]}' ({intent['probability']:.0%} likely; "
+                f"next is '{domain_intent.DOMAIN_LABELS[intent['runner_up']]}')."
             )
-            if intent["level"] == "medium":
-                # The model only votes. If it disagrees with a middling pick, ask instead of guessing.
-                vote_prompt = domain_vote_prompt(brief_text=brief_text)
-                vote = clean_text((llm_stage.stage_model_json("stage-0-vote", vote_prompt, num_predict=40, temperature=0.0) or {}).get("domain"), 40).upper()
-                if vote in DOMAIN_RULES and vote != detected:
-                    raise ClarificationNeeded(domain_intent.clarifying_question(intent_fields or brief.model_dump(), intent, [detected, vote]))
-                if vote == detected:
-                    rationale += " The local model agreed."
+        sector, _ = detect_sector(brief, detected)
         rules = dict(DOMAIN_RULES[detected])
         if sector and SECTOR_META[sector]["domain"] == detected and sector in TRADITIONAL_SECTORS:
             # A traditional business run by the founder: use the sector's own economics.
@@ -55,7 +48,7 @@ def classify_domain_physics(
                 if meta.get(key):
                     rules[key] = meta[key]
         elif sector and sector in TRADITIONAL_SECTORS:
-            rationale += f" Buyer industry: {SECTOR_META[sector]['label'].lower()}."
+            rationale += f" Trade: {SECTOR_META[sector]['label'].lower()}."
         return DomainPhysics(
             domain=detected,
             customer_mode=rules["customer_mode"],
@@ -67,6 +60,8 @@ def classify_domain_physics(
             competitor_lenses=rules["competitor_lenses"],
             forbidden_mechanics=rules["forbidden_mechanics"],
             classification_rationale=rationale,
+            type_probability=FOUNDER_CHOICE if domain_choice else intent["probability"],
+            type_source="founder" if domain_choice else "model",
             sector=sector,
             sector_label=SECTOR_META[sector]["label"] if sector else "",
         )
@@ -139,12 +134,12 @@ def domain_gate(raw_brief: StructuredBusinessInput, choice: str | None) -> tuple
         return None, None
     fields = raw_brief.model_dump()
     try:
-        intent = domain_intent.score(fields)
+        intent = business_type.pick(fields)
     except Exception as error:  # embedding model unavailable: keyword + llama fallback
         print(f"domain_intent unavailable, using keyword picker: {error}")
         return None, None
     if intent["level"] == "low" or brief_quality(raw_brief)["specificity"] < 45:
         if not intent["reason"]:
             intent = {**intent, "reason": "too_thin"}
-        return intent, domain_intent.clarifying_question(fields, intent)
+        return intent, domain_intent.clarifying_question(fields, intent, intent["options"])
     return intent, None

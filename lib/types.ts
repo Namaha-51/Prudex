@@ -136,12 +136,20 @@ export interface GraphData {
       strength?: number | null;
       what_it_does?: string;
       matched_to_brief?: boolean;
+      /** Online check, set by code. Missing on boards saved before it existed. */
+      web_status?: 'found' | 'not_found' | 'not_checked';
+      web_url?: string;
+      web_checked_on?: string;
+      web_note?: string;
+      /** Copied exactly from the company's own page at web_url. */
+      web_price?: string;
     }>;
+    web_check?: { enabled?: boolean; note?: string; searches?: number; checked_on?: string };
     /** How much of the list is checked, and whether it is short. */
     competitor_note?: string;
     market_grounding: Array<{
       id: string;
-      source_family: 'YC' | 'INC42' | 'LOCAL_WORKFLOW' | 'FOUNDER_RESEARCH';
+      source_family: 'YC' | 'INC42' | 'LOCAL_WORKFLOW' | 'FOUNDER_RESEARCH' | 'WEB_PAGE';
       source_reference: string;
       source_url: string;
       claim_or_research_angle: string;
@@ -154,6 +162,9 @@ export interface GraphData {
     confidence?: number;
     evidence_level?: 'low' | 'medium' | 'high';
     evidence_note?: string;
+    /** The parts that add up to confidence, and the facts they come from (backend engines/confidence.py). */
+    confidence_parts?: Array<{ key: string; label: string; points: number; out_of: number; detail: string }>;
+    confidence_inputs?: Record<string, number | string | number[] | null> | null;
     /** Closest real companies (YC startups and Wikidata businesses), closest first. */
     real_cases?: RealCase[];
     sector?: string;
@@ -168,6 +179,8 @@ export interface GraphData {
     };
   };
   warnings?: string[];
+  /** Notes from talks with real buyers, added by the founder. */
+  interviews?: InterviewNote[];
   prompt?: string;
   /** Set by the client when the board is first generated; the key it is saved under. */
   board_id?: string;
@@ -203,4 +216,17 @@ export type MarketPrecedent = {
   source_url: string;
 };
 
-export type CompetitorTier = 'MNC_INCUMBENT' | 'TRADITIONAL_BUSINESS' | 'LOCAL_HABIT' | 'STARTUP';
+export type CompetitorTier = 'MNC_INCUMBENT' | 'TRADITIONAL_BUSINESS' | 'LOCAL_HABIT' | 'STARTUP' | 'WEB_FOUND';
+
+export type InterviewAnswer = 'would_buy' | 'would_not' | 'unsure';
+
+export type InterviewNote = {
+  id: string;
+  /** The buyer's role only; never a name. */
+  role: string;
+  said: string;
+  answer: InterviewAnswer;
+  added_on: string;
+  /** The closest risk card, or null when none is close. */
+  node_id: string | null;
+};

@@ -4,14 +4,17 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { AlertTriangle, CircleUserRound, Crosshair } from 'lucide-react';
 import { drag } from 'd3-drag';
 import { select } from 'd3-selection';
-import { zoom, zoomIdentity } from 'd3-zoom';
+import { zoom, zoomIdentity, type ZoomBehavior } from 'd3-zoom';
 import type { GraphData as PrudexGraphData } from '@/lib/types';
 import { cardKind, cardStatus, cardTitle, rawTitle } from '@/lib/labels';
+import { savedBrief } from '@/lib/storage';
 import CompetitorForesight from '@/components/CompetitorForesight';
 
 interface GraphCanvasProps {
   data: PrudexGraphData;
   selectedNodeId?: string;
+  /** Goes up by one each time the founder asks to see the competitor analysis; 0 means not asked yet. */
+  competitorFocus: number;
   onNodeClick: (node: PrudexGraphData['nodes'][number], interaction: 'node' | 'persona') => void;
 }
 
@@ -30,13 +33,15 @@ const TREE_DY = 600;
 const CHEAT_WIDTH = 820;
 const CHEAT_MIN_HEIGHT = 900;
 const CHEAT_X = BOARD_WIDTH + 240;
-const CHEAT_Y = 340;
 const COMPETITOR_WIDTH = CHEAT_WIDTH;
 const COMPETITOR_HEIGHT = CHEAT_MIN_HEIGHT;
-// The empty space between the second and third card groups. Further right it covered the third group's cards.
-const COMPETITOR_X = (BOARD_WIDTH / 2 + BOARD_WIDTH - TREE_DX * 1.25) / 2 - COMPETITOR_WIDTH / 2;
-const COMPETITOR_Y = 360;
+// One column to the right of the trees: competitor analysis first, the founder's playbook right below it.
+const COMPETITOR_X = CHEAT_X;
+const COMPETITOR_Y = 120;
+const CHEAT_Y = COMPETITOR_Y + COMPETITOR_HEIGHT + 80;
 const CONTENT_WIDTH = BOARD_WIDTH;
+// Space the top bar needs when the view moves to the competitor analysis.
+const FOCUS_TOP = 88;
 
 const STATUS_STYLES: Record<PrudexGraphData['nodes'][number]['node_status'], { accent: string; surface: string; border: string }> = {
   GREEN: { accent: '#15803D', surface: '#F0FDF4', border: '#22C55E' },
@@ -256,13 +261,15 @@ function labelPillPath(x: number, y: number, width: number) {
   return `M ${left + 12} ${y - 15} H ${right - 12} Q ${right} ${y - 15} ${right} ${y - 3} V ${y + 3} Q ${right} ${y + 15} ${right - 12} ${y + 15} H ${left + 12} Q ${left} ${y + 15} ${left} ${y + 3} V ${y - 3} Q ${left} ${y - 15} ${left + 12} ${y - 15} Z`;
 }
 
-export default function GraphCanvas({ data, selectedNodeId, onNodeClick }: GraphCanvasProps) {
+export default function GraphCanvas({ data, selectedNodeId, competitorFocus, onNodeClick }: GraphCanvasProps) {
   const svgRef = useRef<SVGSVGElement>(null);
   const worldRef = useRef<SVGGElement>(null);
   const nodeElementRefs = useRef(new Map<string, SVGGElement>());
   const cheatSheetRef = useRef<SVGGElement>(null);
   const competitorRef = useRef<SVGGElement>(null);
   const hasInitialisedZoom = useRef(false);
+  const zoomRef = useRef<ZoomBehavior<SVGSVGElement> | null>(null);
+  const handledFocus = useRef(competitorFocus);
   const initialBoard = useMemo(() => createBoard(data), [data]);
   const [nodePositions, setNodePositions] = useState<Record<string, BoardPosition>>({});
   const [cheatSheetPosition, setCheatSheetPosition] = useState<BoardPosition>({ x: CHEAT_X, y: CHEAT_Y });
@@ -319,6 +326,7 @@ export default function GraphCanvas({ data, selectedNodeId, onNodeClick }: Graph
       .scaleExtent([0.1, 4])
       .on('zoom', (event) => world.setAttribute('transform', event.transform.toString()));
     svgSelection.call(zoomBehavior);
+    zoomRef.current = zoomBehavior;
     svgSelection.on('dblclick.zoom', null);
     if (!hasInitialisedZoom.current) {
       const { width, height } = svg.getBoundingClientRect();
@@ -331,6 +339,21 @@ export default function GraphCanvas({ data, selectedNodeId, onNodeClick }: Graph
     }
     return () => { svgSelection.on('.zoom', null); };
   }, [initialBoard.nodes.length]);
+
+  // Move the view to the competitor analysis, wherever the founder has dragged it.
+  useEffect(() => {
+    const svg = svgRef.current;
+    if (!svg || !zoomRef.current || handledFocus.current === competitorFocus) return;
+    handledFocus.current = competitorFocus;
+    const { width, height } = svg.getBoundingClientRect();
+    // Show the whole card when it stays readable; on a short screen keep the text readable and start at its top.
+    const scale = Math.max(0.1, Math.min(1, (width - 48) / COMPETITOR_WIDTH, Math.max(0.8, (height - FOCUS_TOP - 24) / COMPETITOR_HEIGHT)));
+    const target = zoomIdentity
+      .translate((width - COMPETITOR_WIDTH * scale) / 2 - competitorPosition.x * scale, FOCUS_TOP - competitorPosition.y * scale)
+      .scale(scale);
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    select(svg).transition().duration(reducedMotion ? 0 : 750).call(zoomRef.current.transform, target);
+  }, [competitorFocus, competitorPosition]);
 
   useEffect(() => {
     const world = worldRef.current;
@@ -466,7 +489,7 @@ export default function GraphCanvas({ data, selectedNodeId, onNodeClick }: Graph
           </g>
           <g ref={competitorRef} transform={`translate(${competitorPosition.x} ${competitorPosition.y})`} style={{ cursor: 'grab' }}>
             <foreignObject width={COMPETITOR_WIDTH} height={COMPETITOR_HEIGHT} style={{ pointerEvents: 'auto' }}>
-              <CompetitorForesight data={data.competitor_foresight} />
+              <CompetitorForesight idea={savedBrief(data).concept} data={data.competitor_foresight} interviews={data.interviews ?? []} />
             </foreignObject>
           </g>
         </g>

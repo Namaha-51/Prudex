@@ -17,6 +17,7 @@ the saved briefs below and exits 1 on a regression.
 from __future__ import annotations
 
 import argparse
+import os
 from pathlib import Path
 import sys
 import time
@@ -97,6 +98,8 @@ def main() -> int:
 
     llm_calls: list[str] = []
     if not args.llm:
+        os.environ["PRUDEX_WEB_CHECK"] = "off"  # offline means offline
+
         def stub(stage, prompt, **_kw):
             llm_calls.append(stage)
             return None
@@ -113,9 +116,9 @@ def main() -> int:
             detail = "asks for more detail" if got["unclear"] else "accepted"
         elif args.stage == "scores":
             read = market_read(brief, [])  # no lookalikes: pool matching only
-            got.update(sector=read["sector"], evidence_level=read["evidence_level"])
+            got.update(sector=read["sector"])
             tiers = " ".join(f"{t[:4]}={len(rows)}" for t, rows in read["tiers"].items())
-            detail = f"sat {read['saturation_index']} conf {read['confidence']} {read['evidence_level']} | {tiers}"
+            detail = f"sat {read['saturation_index']} | {tiers}"
         elif args.stage == "domain":
             # Same gate as /api/generate-graph: embedding confidence first, then the domain pick.
             intent, question = app.domain_gate(brief, args.choice)

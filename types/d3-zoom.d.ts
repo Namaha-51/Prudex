@@ -3,6 +3,12 @@ declare module 'd3-selection' {
     call<TArgs extends unknown[]>(callback: (selection: Selection<GElement>, ...args: TArgs) => void, ...args: TArgs): this;
     on(typenames: string, listener: unknown): this;
     style(name: string, value: string | null): this;
+    /** Added by d3-transition, which d3-zoom loads. */
+    transition(): Transition<GElement>;
+  }
+
+  export interface Transition<GElement extends Element> extends Selection<GElement> {
+    duration(milliseconds: number): this;
   }
 
   export function select<GElement extends Element>(node: GElement): Selection<GElement>;

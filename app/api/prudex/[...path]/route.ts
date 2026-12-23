@@ -10,7 +10,7 @@ export const maxDuration = 300;
 const BACKEND_URL = (process.env.PRUDEX_API_URL ?? 'http://localhost:8000').replace(/\/+$/, '');
 const UPSTREAM_TIMEOUT_MS = 290_000;
 // Only these backend paths are reachable through the proxy.
-const ALLOWED_PATH = /^(generate-graph|live-intel|market-oracle|chat-node|boards(\/[A-Za-z0-9-]{8,64})?)$/;
+const ALLOWED_PATH = /^(generate-graph|live-intel|market-oracle|chat-node|interviews|boards(\/[A-Za-z0-9-]{8,64})?)$/;
 const FORWARDED_HEADERS = ['content-type', 'x-prudex-client'] as const;
 
 type Context = { params: Promise<{ path: string[] }> };

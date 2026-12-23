@@ -12,6 +12,24 @@ type BoardSummary = { id: string; title: string; created_at: string; updated_at:
 
 export const newBoardId = (): string => crypto.randomUUID();
 
+const NOT_SAVED = 'Not saved with this board';
+
+/** The founder's five answers as saved with the board, so they survive a refresh. A missing one says so. */
+export function savedBrief(graph: GraphData) {
+  let saved: Record<string, unknown> = {};
+  try {
+    saved = JSON.parse(graph.prompt ?? '{}')?.business_simulation ?? {};
+  } catch { /* prompt is not JSON */ }
+  const read = (key: string): string => {
+    const value = saved[key];
+    return typeof value === 'string' && value.trim() ? value.trim() : NOT_SAVED;
+  };
+  return {
+    concept: read('concept'), targetUser: read('target_user'), coreProblem: read('core_problem'),
+    expectedPricePoint: read('expected_price_point'), acquisitionChannel: read('acquisition_channel'),
+  };
+}
+
 function boardTitle(graph: GraphData): string {
   try {
     const concept = JSON.parse(graph.prompt ?? '{}')?.business_simulation?.concept;
@@ -33,6 +51,7 @@ export const normaliseGraph = (graph: GraphData): GraphData => {
     ...graph,
     nodes: graph.nodes ?? [],
     edges: graph.edges ?? [],
+    interviews: graph.interviews ?? [],
     market_sentiment: {
       ...market,
       personas: market.personas ?? [],

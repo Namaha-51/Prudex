@@ -2,15 +2,16 @@
 
 import { useEffect, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
-import { ArrowRight, Circle, GitBranchPlus, Loader2, MessageCircleMore, Network, Send, Trash2, Wrench, X } from 'lucide-react';
+import { ArrowRight, Circle, GitBranchPlus, Loader2, MessageCircleMore, Network, Radar, Send, Trash2, Wrench, X } from 'lucide-react';
 import { ApiError, apiFetch } from '@/lib/api';
-import { getSessionGraph, newBoardId, normaliseGraph, nukeSession, saveSessionGraph } from '@/lib/storage';
+import { getSessionGraph, newBoardId, normaliseGraph, nukeSession, savedBrief, saveSessionGraph } from '@/lib/storage';
 import { cardKind, cardStatus, cardTitle, CHAT_SOURCE } from '@/lib/labels';
-import type { GraphData } from '@/lib/types';
+import type { GraphData, InterviewNote } from '@/lib/types';
 import AnimatedGridPattern from '@/components/AnimatedGridPattern';
 import LandingPage from '@/components/LandingPage';
-import MappingLoader from '@/components/MappingLoader';
+import MappingLoader, { LOADER_FINISH_MS, recordBuildTime } from '@/components/MappingLoader';
 import SimulationForm, { type Clarification, type SimulationFields } from '@/components/SimulationForm';
+import InterviewNotes, { type ConfidenceUpdate } from '@/components/InterviewNotes';
 import InvestorDeckModal from '@/components/InvestorDeckModal';
 import TopNav from '@/components/TopNav';
 import MarketOracleChat from '@/components/MarketOracleChat';
@@ -110,6 +111,8 @@ export default function Home() {
   const [chatInput, setChatInput] = useState('');
   const [chatMessages, setChatMessages] = useState<ChatMessage[]>([]);
   const [chatLoading, setChatLoading] = useState(false);
+  const [boardReady, setBoardReady] = useState(false);
+  const [competitorFocus, setCompetitorFocus] = useState(0);
   const [investorDeckOpen, setInvestorDeckOpen] = useState(false);
   const [personaChatActive, setPersonaChatActive] = useState(false);
   const [showMarketChat, setShowMarketChat] = useState(false);
@@ -118,13 +121,18 @@ export default function Home() {
 
   const openForm = () => { setRequestError(null); setClarification(null); setSelectedNode(null); setPersonaChatActive(false); setShowMarketChat(false); setView('questionnaire'); };
   const generateGraph = async (input: SimulationFields, domainChoice?: string) => {
-    const structuredBrief = createStructuredBrief(input); setFields(input); setRequestError(null); setClarification(null); setView('loading');
+    const structuredBrief = createStructuredBrief(input); setFields(input); setRequestError(null); setClarification(null); setBoardReady(false); setView('loading');
+    const startedAt = performance.now();
     try {
       const body = await apiFetch<GraphData | Clarification>('generate-graph', { body: { prompt: structuredBrief, ...(domainChoice ? { domain_choice: domainChoice } : {}) } });
       // Low confidence in the domain: the backend asks a fixed question instead of guessing.
       if ('needs_input' in body && body.needs_input) { setClarification(body as Clarification); setView('questionnaire'); return; }
       const graphWithPrompt: GraphData = { ...normaliseGraph(body as GraphData), prompt: structuredBrief, board_id: newBoardId() };
-      await saveSessionGraph(graphWithPrompt); setGraphData(graphWithPrompt); setAnalysisContext(structuredBrief); setChatMessages([]); setView('graph');
+      recordBuildTime(performance.now() - startedAt);
+      await saveSessionGraph(graphWithPrompt);
+      // Let the meter fill to 100% before the board replaces it.
+      setBoardReady(true); await new Promise((resolve) => window.setTimeout(resolve, LOADER_FINISH_MS));
+      setGraphData(graphWithPrompt); setAnalysisContext(structuredBrief); setChatMessages([]); setView('graph');
     } catch (error) { setRequestError(error instanceof ApiError || error instanceof Error ? error.message : 'Prudex could not generate a map. Confirm the API is running and retry.'); setView('questionnaire'); }
   };
   const selectNode = (node: GraphData['nodes'][number], interaction: 'node' | 'persona') => {
@@ -173,6 +181,10 @@ export default function Home() {
     const newNode: GraphData['nodes'][number] = { id: insightId, node_title: verdict, label: verdict, node_verdict: verdict, type: option.type, node_type: option.nodeType, sentiment_type: option.id === 'risk' ? 'red' : 'green', node_status: option.id === 'risk' ? 'RED' : option.id === 'validation' ? 'GREEN' : 'GREY', problem_statement: message.text, summary: message.text, metric: `Added from the chat about ${cardTitle(parent)}.`, detailed_analysis: message.text, persona_name: parent.persona_name, persona_type: parent.persona_type, persona_profiles: parent.persona_profiles, persona_icon: parent.persona_icon, first_person_sentiment: parent.first_person_sentiment, suggested_solution: message.text, source_tag: CHAT_SOURCE, level: Math.min(4, Math.max(2, Number(parent.level ?? 3) + 1)) };
     setGraphData((current) => { if (!current) return current; const next: GraphData = { ...current, nodes: [...current.nodes, newNode], edges: [...current.edges, { source: parent.id, target: newNode.id, relationship: option.relationship, injected: true, color: option.color }] }; void saveSessionGraph(next); return next; }); setSelectedNode(newNode);
   };
+  const saveInterviews = (interviews: InterviewNote[], confidence: ConfidenceUpdate) => {
+    setGraphData((current) => { if (!current) return current; const next: GraphData = { ...current, interviews, competitor_foresight: { ...current.competitor_foresight, ...confidence } }; void saveSessionGraph(next); return next; });
+  };
+  const openIssue = (nodeId: string) => { const node = graphData?.nodes.find((item) => item.id === nodeId); if (node) selectNode(node, 'node'); };
   const endSession = async () => { if (window.confirm('End this session and delete this map from this browser and the server?')) await nukeSession(graphData?.board_id); };
   const resumeBoard = async () => {
     const saved = await getSessionGraph();
@@ -185,15 +197,18 @@ export default function Home() {
     {(view === 'landing' || view === 'questionnaire') && <nav className="relative z-20 flex h-[76px] items-center justify-between border-b border-[#E5E7EB] bg-white/80 px-5 backdrop-blur-xl sm:px-10"><button type="button" onClick={() => setView('landing')} className="flex items-center gap-2.5 text-left"><LogoMark /><span className="text-lg font-semibold tracking-[-0.04em] text-black">Prudex</span></button><div className="flex items-center gap-2"><button type="button" onClick={resumeBoard} className="rounded-xl border border-[#E5E7EB] bg-white px-3.5 py-2 text-xs font-bold text-zinc-700 transition hover:border-zinc-400 hover:text-black">Resume last board</button><button type="button" onClick={openForm} className="inline-flex items-center gap-2 rounded-xl bg-black px-3.5 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-[#111827]">Start mapping <ArrowRight size={14} /></button></div></nav>}
     {view === 'landing' && <LandingPage onStart={openForm} />}
     {view === 'questionnaire' && <SimulationForm fields={fields} error={requestError} clarification={clarification} onChoose={(domain) => generateGraph(fields, domain)} onBack={() => setView('landing')} onChange={(next) => { setFields(next); setClarification(null); }} onSubmit={(input) => generateGraph(input)} />}
-    {view === 'loading' && <MappingLoader />}
+    {view === 'loading' && <MappingLoader done={boardReady} />}
     {view === 'graph' && graphData && <section className="fixed inset-0 z-30 flex overflow-hidden bg-white">
-      <LeftPanel data={graphData.market_sentiment} open={leftPanelOpen} onToggle={() => setLeftPanelOpen((open) => !open)} onPersonaClick={openMarketPersona} />
-      <div className="relative min-w-0 flex-1 overflow-hidden"><GraphCanvas data={graphData} selectedNodeId={selectedNode?.id} onNodeClick={selectNode} />{graphData.warnings && graphData.warnings.length > 0 && <div role="alert" className="absolute left-1/2 top-20 z-40 w-[min(720px,calc(100%-2rem))] -translate-x-1/2 space-y-1 rounded-xl border border-amber-300 bg-amber-50 px-4 py-2.5 text-xs leading-5 text-amber-900 shadow-sm">{graphData.warnings.map((warning) => <p key={warning}>{warning}</p>)}</div>}<TopNav signalCount={graphData.nodes.length} onExport={() => setInvestorDeckOpen(true)} /></div>
+      <LeftPanel data={graphData.market_sentiment} open={leftPanelOpen} onToggle={() => setLeftPanelOpen((open) => !open)} onPersonaClick={openMarketPersona} realTalkCount={graphData.interviews?.length ?? 0} realTalks={<InterviewNotes key={graphData.board_id} graph={graphData} onSave={saveInterviews} onOpenIssue={openIssue} />} />
+      <div className="relative min-w-0 flex-1 overflow-hidden"><GraphCanvas data={graphData} selectedNodeId={selectedNode?.id} competitorFocus={competitorFocus} onNodeClick={selectNode} />{graphData.warnings && graphData.warnings.length > 0 && <div role="alert" className="absolute left-1/2 top-20 z-40 w-[min(720px,calc(100%-2rem))] -translate-x-1/2 space-y-1 rounded-xl border border-amber-300 bg-amber-50 px-4 py-2.5 text-xs leading-5 text-amber-900 shadow-sm">{graphData.warnings.map((warning) => <p key={warning}>{warning}</p>)}</div>}<TopNav signalCount={graphData.nodes.length} onExport={() => setInvestorDeckOpen(true)} /></div>
       <RightPanel open={rightPanelOpen} signalCount={graphData.nodes.length} onToggle={() => setRightPanelOpen((open) => !open)} actions={<><button type="button" onClick={openForm} className="rounded-lg border border-[#E5E7EB] bg-white px-2.5 py-2 text-xs font-bold text-zinc-700 transition hover:border-zinc-400 hover:text-black">New</button><button type="button" onClick={endSession} aria-label="End session" className="grid h-8 w-8 place-items-center rounded-lg border border-[#E5E7EB] bg-white text-zinc-500 transition hover:border-red-400 hover:text-red-700"><Trash2 size={14} /></button></>}>
         {showMarketChat ? <MarketOracleChat graph={graphData} idea={analysisContext} /> : selectedNode ? <NodeDrawer node={selectedNode} messages={chatMessages} chatInput={chatInput} chatLoading={chatLoading} personaChatActive={personaChatActive} onClose={() => { setSelectedNode(null); setPersonaChatActive(false); }} onChange={setChatInput} onSend={sendMessage} onAddToFlowchart={addChatInsight} /> : <div className="grid flex-1 place-items-center px-8 text-center"><div><Network size={28} className="mx-auto text-zinc-400" /><h2 className="mt-4 text-base font-semibold text-black">Click a card to read it</h2><p className="mt-2 text-sm leading-6 text-zinc-500">You will see why it matters and what to do about it.</p></div></div>}
       </RightPanel>
-      <button type="button" onClick={() => { setShowMarketChat((open) => !open); setPersonaChatActive(false); setSelectedNode(null); setRightPanelOpen(true); }} className={`absolute bottom-5 z-50 inline-flex items-center gap-2 rounded-full border border-[#111827] bg-white px-4 py-3 text-xs font-bold text-black shadow-[0_8px_28px_rgba(17,24,39,0.14)] transition hover:bg-gray-50 ${rightPanelOpen ? 'right-[410px]' : 'right-5'}`}><MessageCircleMore size={16} />{showMarketChat ? 'Close Market Oracle' : 'Market Oracle'}</button>
+      <div className={`absolute bottom-5 z-50 flex flex-col items-end gap-2 ${rightPanelOpen ? 'right-[410px]' : 'right-5'}`}>
+        <button type="button" onClick={() => setCompetitorFocus((count) => count + 1)} className="inline-flex items-center gap-2 rounded-full border border-[#111827] bg-white px-4 py-3 text-xs font-bold text-black shadow-[0_8px_28px_rgba(17,24,39,0.14)] transition hover:bg-gray-50"><Radar size={16} />Competitor analysis</button>
+        <button type="button" onClick={() => { setShowMarketChat((open) => !open); setPersonaChatActive(false); setSelectedNode(null); setRightPanelOpen(true); }} className="inline-flex items-center gap-2 rounded-full border border-[#111827] bg-white px-4 py-3 text-xs font-bold text-black shadow-[0_8px_28px_rgba(17,24,39,0.14)] transition hover:bg-gray-50"><MessageCircleMore size={16} />{showMarketChat ? 'Close Market Oracle' : 'Market Oracle'}</button>
+      </div>
     </section>}
-    {view === 'graph' && graphData && <InvestorDeckModal open={investorDeckOpen} onClose={() => setInvestorDeckOpen(false)} brief={fields} graph={graphData} />}
+    {view === 'graph' && graphData && <InvestorDeckModal open={investorDeckOpen} onClose={() => setInvestorDeckOpen(false)} brief={savedBrief(graphData)} graph={graphData} />}
   </main>;
 }
