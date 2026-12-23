@@ -9,7 +9,7 @@
   <img alt="Python 3.12" src="https://img.shields.io/badge/Python-3.12-3776AB?logo=python&logoColor=white">
   <img alt="FastAPI backend" src="https://img.shields.io/badge/FastAPI-backend-009688?logo=fastapi&logoColor=white">
   <img alt="Built for India" src="https://img.shields.io/badge/built%20for-India-3E6B2A">
-  <a href="LICENSE"><img alt="Licence: download and run only" src="https://img.shields.io/badge/licence-download%20and%20run%20only-D9482B"></a>
+  <a href="LICENSE"><img alt="Licence: PolyForm Strict 1.0.0" src="https://img.shields.io/badge/licence-PolyForm%20Strict-D9482B"></a>
 </p>
 
 <p align="center">
@@ -87,8 +87,8 @@ You need Python 3.12, Node.js 20.9 or newer, and an API key for a language model
 **1. Get the code**
 
 ```bash
-git clone https://github.com/Namaha-51/pulsegraph-web.git
-cd pulsegraph-web
+git clone https://github.com/Namaha-51/prudex.git
+cd prudex
 ```
 
 **2. Start the backend**
@@ -241,24 +241,24 @@ backend/
 
 **Which AI models can I use?** Any provider with an OpenAI-compatible API. The default settings use Groq.
 
-**Is it free?** Prudex is free to download and run for personal, non-commercial use. Your model provider may charge for its API.
+**Is it free?** Prudex is free to download and run for non-commercial use and to assess your own business ideas. Your model provider may charge for its API.
 
 **Is it open source?** No. You can read, download and run the code, but the [licence](LICENSE) does not allow you to change, share or host it.
 
 ## Licence
 
-Prudex is **not open source**. All rights are reserved by Naman and Shamik.
+Prudex is **not open source**. The code is public under the [PolyForm Strict License 1.0.0](https://polyformproject.org/licenses/strict/1.0.0), with one extra permission for founders. Copyright belongs to [@Namaha-51](https://github.com/Namaha-51) and [@shamikspeare](https://github.com/shamikspeare).
 
 | You may | You may not, without written permission |
 | --- | --- |
 | Download the code | Change it or build other works from it |
-| Run it for yourself, for non-commercial use or to evaluate it | Share, publish or sell it |
-| Edit settings files such as `.env` | Host it for other people or use it in another product |
+| Run it for non-commercial use, or to assess your own business ideas | Share, publish or sell it |
+| Fill in settings files such as `.env` | Host it for other people or use it in another product |
 
 The [LICENSE](LICENSE) file has the full terms. This repository does not accept outside code, so please do not open pull requests.
 
 ## Credits
 
-Built by [Naman](https://github.com/Namaha-51) and [Shamik](https://github.com/shamikspeare).
+Built by [@Namaha-51](https://github.com/Namaha-51) and [@shamikspeare](https://github.com/shamikspeare).
 
 Company data comes from [yc-oss](https://github.com/yc-oss/api), based on the public Y Combinator directory, and [Wikidata](https://www.wikidata.org) (CC0). Prudex is not affiliated with Y Combinator or with any company shown on a board.
