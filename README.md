@@ -127,6 +127,23 @@ You need Python 3.12, Node.js 20.9 or newer, and an API key for a language model
 
 We set these figures from the limits in the code. Our own testing used `openai/gpt-oss-120b`, a 120-billion-parameter model, on [Groq](https://console.groq.com). Smaller models may work but can write weaker boards.
 
+### The easy way
+
+1. Install [Python 3.12](https://www.python.org/downloads/) and [Node.js](https://nodejs.org) (the LTS version).
+2. [Download Prudex](https://github.com/Namaha-51/prudex/archive/refs/heads/master.zip) and extract the whole ZIP file.
+3. Open the extracted folder and start it:
+   - **Windows:** double-click `start-windows.bat`. If Windows shows a warning because the file came from the internet, choose **More info**, then **Run anyway**.
+   - **macOS or Linux:** open a terminal in the folder and run `bash start-mac-linux.sh`.
+4. Paste your API key when it asks. It is saved only in `backend/.env` on your computer.
+
+The first start installs everything inside the Prudex folder and can take 20 minutes or more. Prudex then opens in your browser. Later starts are much quicker. Keep the window open while you use Prudex, and close it to stop.
+
+These start files are new. If one does not work on your computer, use the steps below and tell us in an [issue](https://github.com/Namaha-51/prudex/issues).
+
+### Step by step
+
+Use these steps if you prefer to run each part yourself.
+
 **1. Get the code**
 
 ```bash
@@ -258,6 +275,7 @@ The 30 test briefs are in [`backend/evals/eval_dataset.json`](backend/evals/eval
 app/                  Next.js pages and the server-side API proxy
 components/           board, panels, chat and forms
 lib/                  API client, saved boards, competitor report
+start.py              one-step setup, run by start-windows.bat and start-mac-linux.sh
 backend/
   api/                HTTP routes and request checks
   stages/             one module for each step of the analysis
