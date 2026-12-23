@@ -13,7 +13,7 @@
 </p>
 
 <p align="center">
-  <a href="#run-it-locally"><b>Run it</b></a> ·
+  <a href="#the-easy-way"><b>Run it</b></a> ·
   <a href="#why-prudex">Why Prudex</a> ·
   <a href="#what-you-get">What you get</a> ·
   <a href="#what-is-real-and-what-is-simulated">What is real</a> ·
@@ -129,12 +129,13 @@ We set these figures from the limits in the code. Our own testing used `openai/g
 
 ### The easy way
 
-1. Install [Python 3.12](https://www.python.org/downloads/) and [Node.js](https://nodejs.org) (the LTS version).
-2. [Download Prudex](https://github.com/Namaha-51/prudex/archive/refs/heads/master.zip) and extract the whole ZIP file.
-3. Open the extracted folder and start it:
+1. Install [Python 3.12](https://www.python.org/downloads/release/python-31210/) and [Node.js](https://nodejs.org) (the LTS version). On the Python page, scroll down to **Files**. Most Windows computers need the **Windows installer (64-bit)**.
+2. Get an API key from your model provider and copy it. If you do not have one, you can create a key on [Groq](https://console.groq.com/keys), which the start file is already set up for.
+3. [Download Prudex](https://github.com/Namaha-51/prudex/archive/refs/heads/master.zip) and extract the whole ZIP file.
+4. Open the extracted folder and start it:
    - **Windows:** double-click `start-windows.bat`. If Windows shows a warning because the file came from the internet, choose **More info**, then **Run anyway**.
    - **macOS or Linux:** open a terminal in the folder and run `bash start-mac-linux.sh`.
-4. Paste your API key when it asks. It is saved only in `backend/.env` on your computer.
+5. Paste your API key when it asks, then press Enter. Nothing shows on screen while you paste, which is normal. The key is saved only in `backend/.env` on your computer.
 
 The first start installs everything inside the Prudex folder and can take 20 minutes or more. Prudex then opens in your browser. Later starts are much quicker. Keep the window open while you use Prudex, and close it to stop.
 
