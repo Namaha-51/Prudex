@@ -2,7 +2,7 @@
 
 <h1 align="center">Prudex: AI startup idea validation for India</h1>
 
-<p align="center"><strong>Check a business idea before you spend money on it.</strong></p>
+<p align="center"><strong>Validate your business idea before you spend time and money on it,<br>with 50 Indian consumer profiles and a knowledge graph of your idea.</strong></p>
 
 <p align="center">
   <img alt="Next.js 16" src="https://img.shields.io/badge/Next.js-16-000000?logo=nextdotjs">
@@ -14,6 +14,7 @@
 
 <p align="center">
   <a href="#run-it-locally"><b>Run it</b></a> ·
+  <a href="#why-prudex">Why Prudex</a> ·
   <a href="#what-you-get">What you get</a> ·
   <a href="#what-is-real-and-what-is-simulated">What is real</a> ·
   <a href="#how-it-works">How it works</a> ·
@@ -21,7 +22,7 @@
   <a href="#licence">Licence</a>
 </p>
 
-Prudex is a startup idea validator that runs on your own computer. Give it five short answers about your idea, and it builds a board you can explore: feedback from simulated buyers, competitor analysis, the biggest risks, real companies that tried something similar, and what to do next.
+Prudex is a startup idea validator that runs on your own computer. Give it five short answers about your idea. It shows you how Indian buyers might react, and maps the whole idea as a graph you can explore.
 
 ![Prudex demo: describe an idea, get a decision board, compare competitors and read objections from simulated buyers](docs/prudex-demo.gif)
 
@@ -29,12 +30,35 @@ Prudex is a startup idea validator that runs on your own computer. Give it five 
 
 If Prudex helps you, a star helps other founders find it.
 
+## Why Prudex
+
+**We built Prudex to save founders time and money.** Building the wrong thing can cost months of work and a lot of savings. Prudex helps you validate a business idea first: find the weak points early, fix or drop them, and go to real buyers with better questions. Two things make it different.
+
+### 1. Indian consumer profiles
+
+Not every Indian buyer thinks the same way. Prudex builds **50 simulated Indian buyers for your idea**: five types of buyer, each with ten personalities, such as the price hawk who counts every rupee, the habit loyalist who trusts what already works, and the community connector who decides with family and friends.
+
+Each profile has:
+
+- what they use today and what they spend on it
+- their spending power, from value-focused to affluent
+- their main objection, in their own words
+- what would make them switch, and what would make them say no
+
+You can filter the profiles and chat with any of them. If your brief names an Indian city, the buyers come from there.
+
+### 2. A knowledge graph of your idea
+
+You get a connected graph instead of a long report. It links each big question to what must be true, what helps and what could go wrong. Risks show how many of the 50 buyers raised them, and every risk comes with steps to fix it. When a chat gives you something useful, you can add it to the graph as a new card.
+
+*The profiles are simulated by a language model, not taken from real people. See [what is real and what is simulated](#what-is-real-and-what-is-simulated).*
+
 ## What you get
 
 ![A Prudex decision board: grey cards for what must be true, green for what helps, red for what could go wrong](docs/screenshot-board.jpg)
 
-- **A decision board.** What must be true for the idea to work, what helps, and what could go wrong, with steps to fix each risk.
-- **A panel of 50 simulated buyers.** Five buyer types with ten personalities each. Filter them, read their objections and chat with any of them.
+- **A decision board.** The knowledge graph of your idea, with steps to fix each risk.
+- **50 Indian consumer profiles.** Simulated buyers you can filter, read and chat with.
 - **Competitor analysis.** Big companies, local businesses, newer companies and the habits people already have, with a score for how crowded the market is. You can download it as a file.
 - **Companies that tried this.** Similar real companies, with their outcome and a link to the source.
 - **A founder playbook.** Steps, numbers to track and targets to test, tied to the risks on your board.
@@ -69,6 +93,16 @@ Use the board to decide what to ask real buyers. It is not financial, legal or i
 3. **Three jobs run at the same time:** how the idea works, 50 simulated buyers, and competitors with similar real companies.
 4. **The results become a board.** Similar objections are grouped, then the decision board is written, then the founder playbook.
 5. **Code checks the result.** A board that fails is repaired and tried again, up to 3 times.
+
+### The language model is only the engine
+
+Prudex does not have its own language model. It calls an outside API, which by default is Groq, a US company. The model writes the text, but it works inside Prudex's own rulebook, and that part is ours and runs in this code:
+
+- **What it is asked:** our prompts set the job, the format and the limits for each step.
+- **What gets through:** our code checks the board and playbook for structure, repeats and generic advice, and removes company citations that are not in our records.
+- **What it cannot decide:** the evidence score, the market crowding score and the "found online" labels are worked out by code, never by the model.
+
+You can switch to another provider without changing these rules.
 
 The browser talks only to the Next.js server. A server-side proxy passes requests to the FastAPI backend and adds the API key, so the key never reaches the browser.
 
