@@ -96,7 +96,7 @@ Use the board to decide what to ask real buyers. It is not financial, legal or i
 
 ### The language model is only the engine
 
-Prudex does not have its own language model. It calls an outside API, which by default is Groq, a US company. The model writes the text, but it works inside Prudex's own rulebook, and that part is ours and runs in this code:
+Prudex does not have its own language model. It calls an outside API that you choose. We tested it with Groq, a US company. The model writes the text, but it works inside Prudex's own rulebook, and that part is ours and runs in this code:
 
 - **What it is asked:** our prompts set the job, the format and the limits for each step.
 - **What gets through:** our code checks the board and playbook for structure, repeats and generic advice, and removes company citations that are not in our records.
@@ -112,11 +112,20 @@ The browser talks only to the Next.js server. A server-side proxy passes request
 | Backend | Python 3.12, FastAPI, Pydantic |
 | Search over companies | ChromaDB with MiniLM embeddings, run locally |
 | Saved boards | SQLite for local use, Postgres in production |
-| Language model | Any OpenAI-compatible API, with your own key |
+| Language model | Any OpenAI-compatible API, with your own key. Tested with Groq. |
 
 ## Run it locally
 
-You need Python 3.12, Node.js 20.9 or newer, and an API key for a language model. The default settings use [Groq](https://console.groq.com).
+You need Python 3.12, Node.js 20.9 or newer, and an API key for a language model. You do not need a GPU, because the model runs online.
+
+**Choose any model that suits you.** It needs an OpenAI-compatible API and should have at least:
+
+| Minimum | Why |
+| --- | --- |
+| **16,000-token context window** | Leaves room for the brief, the buyers and the answer in one request |
+| **4,000-token answers** | The longest step, the decision board, asks for up to 4,000 tokens |
+
+We set these figures from the limits in the code. Our own testing used `openai/gpt-oss-120b`, a 120-billion-parameter model, on [Groq](https://console.groq.com). Smaller models may work but can write weaker boards.
 
 **1. Get the code**
 
@@ -145,7 +154,7 @@ python -m venv .venv
 Copy-Item .env.example .env
 ```
 
-Open `backend/.env` and set `PRUDEX_LLM_API_KEY` to your own key. The other settings can stay as they are. Then build the search index and start the API:
+Open `backend/.env` and set `PRUDEX_LLM_API_KEY` to your own key. The file comes filled in with the Groq address and model we tested with. For another provider, change `PRUDEX_LLM_BASE_URL` and `PRUDEX_MODEL` too. Then build the search index and start the API:
 
 ```bash
 # macOS or Linux
@@ -179,7 +188,7 @@ Never commit a `.env` file. Git ignores them all except the `.env.example` templ
 | Setting | Needed | Purpose |
 | --- | --- | --- |
 | `PRUDEX_LLM_API_KEY` | Yes | Your key for the language model |
-| `PRUDEX_LLM_BASE_URL`, `PRUDEX_MODEL` | No | Another OpenAI-compatible provider or model |
+| `PRUDEX_LLM_BASE_URL`, `PRUDEX_MODEL` | For other providers | Address and model name of the provider you choose |
 | `PRUDEX_SEARCH_API_KEY` | No | [Tavily](https://tavily.com) key for the online competitor check. Without it, search is off and the board says so. |
 | `PRUDEX_ENV` | In production | Set to `production` to make the next two settings required |
 | `PRUDEX_API_KEY` | In production | Secret shared by the frontend server and the backend |
@@ -273,7 +282,7 @@ backend/
 
 **Does it work for ideas outside India?** Not properly yet. The competitors, buyers and prices are for India, and Prudex warns you when a brief is about another market.
 
-**Which AI models can I use?** Any provider with an OpenAI-compatible API. The default settings use Groq.
+**Which AI models can I use?** Any that suits you, as long as it has an OpenAI-compatible API, a context window of at least 16,000 tokens and answers of at least 4,000 tokens. We tested with Groq.
 
 **Is it free?** Prudex is free to download and run for non-commercial use and to assess your own business ideas. Your model provider may charge for its API.
 
