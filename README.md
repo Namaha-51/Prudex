@@ -1,18 +1,37 @@
 ![Prudex: market and competitor analysis for your idea](docs/prudex-banner.jpg)
 
-# Prudex
+<h1 align="center">Prudex: AI startup idea validation for India</h1>
 
-**Check a business idea before you spend money on it.**
+<p align="center"><strong>Check a business idea before you spend money on it.</strong></p>
 
-Describe an idea in five short answers. Prudex turns it into a board you can explore: who might buy, what could go wrong, who you are up against, which real companies tried something similar, and what to do next. It is built for ideas in the Indian market.
+<p align="center">
+  <img alt="Next.js 16" src="https://img.shields.io/badge/Next.js-16-000000?logo=nextdotjs">
+  <img alt="Python 3.12" src="https://img.shields.io/badge/Python-3.12-3776AB?logo=python&logoColor=white">
+  <img alt="FastAPI backend" src="https://img.shields.io/badge/FastAPI-backend-009688?logo=fastapi&logoColor=white">
+  <img alt="Built for India" src="https://img.shields.io/badge/built%20for-India-3E6B2A">
+  <a href="LICENSE"><img alt="Licence: download and run only" src="https://img.shields.io/badge/licence-download%20and%20run%20only-D9482B"></a>
+</p>
 
-[What you get](#what-you-get) · [What is real and what is simulated](#what-is-real-and-what-is-simulated) · [How it works](#how-it-works) · [Run it locally](#run-it-locally) · [Deploy](#deploy) · [Security and privacy](#security-and-privacy) · [Licence](#licence)
+<p align="center">
+  <a href="#run-it-locally"><b>Run it</b></a> ·
+  <a href="#what-you-get">What you get</a> ·
+  <a href="#what-is-real-and-what-is-simulated">What is real</a> ·
+  <a href="#how-it-works">How it works</a> ·
+  <a href="#questions">Questions</a> ·
+  <a href="#licence">Licence</a>
+</p>
 
-> **Not open source.** You may download Prudex and run it for yourself. You may not change, share, sell or host it for others without permission. See the [licence](LICENSE).
+Prudex is a startup idea validator that runs on your own computer. Give it five short answers about your idea, and it builds a board you can explore: feedback from simulated buyers, competitor analysis, the biggest risks, real companies that tried something similar, and what to do next.
 
-![A Prudex decision board: grey cards for what must be true, green for what helps, red for what could go wrong](docs/screenshot-board.jpg)
+![Prudex demo: describe an idea, get a decision board, compare competitors and read objections from simulated buyers](docs/prudex-demo.gif)
+
+*The demo uses a saved sample board. A real board usually takes a minute or more to build.*
+
+If Prudex helps you, a star helps other founders find it.
 
 ## What you get
+
+![A Prudex decision board: grey cards for what must be true, green for what helps, red for what could go wrong](docs/screenshot-board.jpg)
 
 - **A decision board.** What must be true for the idea to work, what helps, and what could go wrong, with steps to fix each risk.
 - **A panel of 50 simulated buyers.** Five buyer types with ten personalities each. Filter them, read their objections and chat with any of them.
@@ -26,7 +45,7 @@ If a brief is too vague, Prudex asks for more detail instead of guessing.
 
 ![Simulated buyers on the left, competitor analysis in the middle and a buyer chat on the right](docs/screenshot-buyers-competitors.jpg)
 
-*Both screenshots show a sample idea: an attendance and salary app for small restaurants. The buyers are simulated.*
+*The screenshots show a sample idea: an attendance and salary app for small restaurants. The buyers are simulated.*
 
 ## What is real and what is simulated
 
@@ -211,6 +230,20 @@ backend/
 - India only. For an idea aimed at another country, Prudex shows a warning and treats it as an Indian version of the idea.
 - No user accounts, rate limits or hosted version yet.
 - Language models make mistakes. Check anything important with real buyers and the linked sources.
+
+## Questions
+
+**How do I validate a startup idea with Prudex?** Describe the idea, the buyer, the problem, the price and how buyers will find you. Then use the risks on the board as a list of questions for real buyers, and add their answers as notes.
+
+**Are the buyers real people?** No. All 50 are simulated by a language model. They help you prepare for real talks and do not replace them.
+
+**Does it work for ideas outside India?** Not properly yet. The competitors, buyers and prices are for India, and Prudex warns you when a brief is about another market.
+
+**Which AI models can I use?** Any provider with an OpenAI-compatible API. The default settings use Groq.
+
+**Is it free?** Prudex is free to download and run for personal, non-commercial use. Your model provider may charge for its API.
+
+**Is it open source?** No. You can read, download and run the code, but the [licence](LICENSE) does not allow you to change, share or host it.
 
 ## Licence
 
