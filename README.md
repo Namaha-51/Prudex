@@ -1,53 +1,215 @@
+![Prudex: market and competitor analysis for your idea](docs/prudex-banner.jpg)
+
 # Prudex
 
-Prudex turns a startup brief into a decision board: buyer personas, friction branches, real lookalike companies, competitors and a founder playbook.
+**Check a business idea before you spend money on it.**
 
-- `app/`, `components/`, `lib/`: the Next.js frontend. The browser calls `/api/prudex/*`, a server-side proxy (`app/api/prudex/[...path]/route.ts`) that forwards to the backend with the API key.
-- `backend/`: the FastAPI backend (see the module map at the top of `backend/main.py`).
+Describe an idea in five short answers. Prudex turns it into a board you can explore: who might buy, what could go wrong, who you are up against, which real companies tried something similar, and what to do next. It is built for ideas in the Indian market.
 
-## Run locally
+[What you get](#what-you-get) · [What is real and what is simulated](#what-is-real-and-what-is-simulated) · [How it works](#how-it-works) · [Run it locally](#run-it-locally) · [Deploy](#deploy) · [Security and privacy](#security-and-privacy)
 
-```bash
-cd backend && python -m venv .venv && .venv/bin/pip install -r requirements-dev.txt
-cp .env.example .env    # paste PRUDEX_LLM_API_KEY; the deployment settings can stay empty
-.venv/bin/uvicorn main:app --reload
+## What you get
+
+- **A decision board.** What must be true for the idea to work, what helps, and what could go wrong, with steps to fix each risk.
+- **A panel of 50 simulated buyers.** Five buyer types with ten personalities each. Filter them, read their objections and chat with any of them.
+- **Competitor analysis.** Big companies, local businesses, newer companies and the habits people already have, with a score for how crowded the market is. You can download it as a file.
+- **Companies that tried this.** Similar real companies, with their outcome and a link to the source.
+- **A founder playbook.** Steps, numbers to track and targets to test, tied to the risks on your board.
+- **Notes from real talks.** Add what real buyers told you. Each note is linked to the closest risk and updates the evidence score.
+- **Questions and export.** Ask about the whole board, or export a short investor brief as Markdown.
+
+If a brief is too vague, Prudex asks for more detail instead of guessing.
+
+## What is real and what is simulated
+
+| Part of the board | Where it comes from |
+| --- | --- |
+| Buyers and their quotes | **Simulated** by a language model. They are not real people or survey results. |
+| Risks, steps and playbook | Written by a language model from your brief, then checked for structure, repeats and made-up citations. |
+| Similar companies | Real records from the public Y Combinator directory and Wikidata, with links where the record has one. The lists are not complete. |
+| Competitors | A hand-made list for India, similar companies and AI suggestions. AI suggestions are labelled as unchecked. |
+| "Found online" labels | An optional web check, decided by code and not by the language model. |
+| Evidence score | Calculated by code. It measures how much evidence you have, **not** the chance that the idea will succeed. |
+
+Use the board to decide what to ask real buyers. It is not financial, legal or investment advice.
+
+## How it works
+
+```mermaid
+flowchart LR
+    A[Your brief] --> B[Type of business]
+    B --> C[50 simulated buyers]
+    B --> D[Competitors and similar companies]
+    B --> E[How the idea works]
+    C --> F[Decision board]
+    D --> F
+    E --> F
+    F --> G[Founder playbook]
 ```
 
+The browser talks only to the Next.js server. A server-side proxy passes requests to the FastAPI backend and adds the API key, so the key never reaches the browser.
+
+| Layer | Built with |
+| --- | --- |
+| Frontend | Next.js 16, React 19, TypeScript, Tailwind CSS 4, D3 |
+| Backend | Python 3.12, FastAPI, Pydantic |
+| Search over companies | ChromaDB with MiniLM embeddings, run locally |
+| Saved boards | SQLite for local use, Postgres in production |
+| Language model | Any OpenAI-compatible API, with your own key |
+
+## Run it locally
+
+You need Python 3.12, Node.js 20.9 or newer, and an API key for a language model. The default settings use [Groq](https://console.groq.com).
+
+**1. Get the code**
+
 ```bash
-npm install && npm run dev    # http://localhost:3000
+git clone https://github.com/Namaha-51/pulsegraph-web.git
+cd pulsegraph-web
 ```
 
-With no settings, the backend allows calls without an API key, saves boards to `backend/data/prudex.db` (SQLite) and allows CORS from `localhost:3000` and `3001`. The first request builds the vector indexes in `backend/.prudex_chroma` (several minutes on CPU, about 2 minutes per 6,000 companies). Run `backend/scripts/build_index.py` to do that ahead of time.
+**2. Start the backend**
 
-## Configuration
-
-| Where | Setting | Purpose |
-| --- | --- | --- |
-| `backend/.env` | `PRUDEX_LLM_BASE_URL`, `PRUDEX_MODEL`, `PRUDEX_LLM_API_KEY` | Model provider (OpenAI-compatible) |
-| `backend/.env` | `PRUDEX_ENV` | `production` makes the key and database required at startup |
-| `backend/.env` | `PRUDEX_API_KEY` | Shared secret on every model and board route (`X-API-Key`) |
-| `backend/.env` | `ALLOWED_ORIGINS` | Comma-separated CORS origins |
-| `backend/.env` | `DATABASE_URL` | Postgres URL for saved boards (SQLite when empty) |
-| `.env.local` | `PRUDEX_API_URL` | Where the frontend's proxy finds the backend |
-| `.env.local` | `PRUDEX_API_KEY` | Same value as the backend's; stays on the Next.js server |
-
-## Deploy
-
-- Backend: `docker build -t prudex-api backend/`. The image bakes the vector indexes into a cached layer, runs as a non-root user and serves `/health` (liveness) and `/health/ready` (database check). Set `PRUDEX_ENV=production`, `PRUDEX_API_KEY`, `DATABASE_URL` (managed Postgres) and the model settings.
-- Frontend: any Next.js host. Set `PRUDEX_API_URL` and `PRUDEX_API_KEY` on the server.
-- `docker compose up --build` runs the backend with a local Postgres for a production-like check.
-
-Saved boards belong to an anonymous id kept in the browser's localStorage. There are no user accounts yet, so a board cannot follow a person to another device.
-
-## Checks
+macOS or Linux:
 
 ```bash
 cd backend
-.venv/bin/python -m pytest -q tests                        # unit and API tests
-.venv/bin/python scripts/stage_check.py domain --strict    # domain picker on the 30 golden briefs
-.venv/bin/python scripts/stage_check.py competitor --strict  # no phantom company citations
-.venv/bin/python scripts/eval_grounding.py                 # offline grounding eval
-.venv/bin/python scripts/eval_grounding.py --llm --judge   # full boards + hallucination rate (uses the model API)
+python3 -m venv .venv
+.venv/bin/pip install -r requirements-dev.txt
+cp .env.example .env
 ```
 
-The golden briefs are in `backend/evals/eval_dataset.json`: 10 proven patterns, 10 failed or tarpit patterns and 10 ambiguous cases, each with its acceptable domains, real reference companies and expected risks.
+Windows (PowerShell):
+
+```powershell
+cd backend
+python -m venv .venv
+.venv\Scripts\pip install -r requirements-dev.txt
+Copy-Item .env.example .env
+```
+
+Open `backend/.env` and set `PRUDEX_LLM_API_KEY` to your own key. The other settings can stay as they are. Then build the search index and start the API:
+
+```bash
+# macOS or Linux
+.venv/bin/python scripts/build_index.py
+.venv/bin/uvicorn main:app --reload
+```
+
+```powershell
+# Windows
+.venv\Scripts\python scripts\build_index.py
+.venv\Scripts\uvicorn main:app --reload
+```
+
+The index is built once and takes several minutes on a normal CPU.
+
+**3. Start the frontend** in a second terminal, from the project folder:
+
+```bash
+npm ci
+npm run dev
+```
+
+Open [http://localhost:3000](http://localhost:3000).
+
+## Settings
+
+Never commit a `.env` file. Git ignores them all except the `.env.example` templates.
+
+**Backend: `backend/.env`** (copy from [`backend/.env.example`](backend/.env.example))
+
+| Setting | Needed | Purpose |
+| --- | --- | --- |
+| `PRUDEX_LLM_API_KEY` | Yes | Your key for the language model |
+| `PRUDEX_LLM_BASE_URL`, `PRUDEX_MODEL` | No | Another OpenAI-compatible provider or model |
+| `PRUDEX_SEARCH_API_KEY` | No | [Tavily](https://tavily.com) key for the online competitor check. Without it, search is off and the board says so. |
+| `PRUDEX_ENV` | In production | Set to `production` to make the next two settings required |
+| `PRUDEX_API_KEY` | In production | Secret shared by the frontend server and the backend |
+| `DATABASE_URL` | In production | Postgres address. Empty means a local SQLite file. |
+| `ALLOWED_ORIGINS` | No | Browser origins allowed to call the backend directly, separated by commas |
+
+**Frontend: `.env.local`** (copy from [`.env.example`](.env.example); not needed for local use)
+
+| Setting | Needed | Purpose |
+| --- | --- | --- |
+| `PRUDEX_API_URL` | In production | Address of the backend. The default is `http://localhost:8000`. |
+| `PRUDEX_API_KEY` | In production | The same value as in the backend |
+
+Do not add a `NEXT_PUBLIC_` prefix to these names. Next.js would then send the values to the browser.
+
+## Deploy
+
+There is no hosted version yet. To run your own, you need a container host for the backend, a Postgres database and a Next.js host for the frontend.
+
+1. **Make a shared secret**, for example with `openssl rand -hex 32`. Use it as `PRUDEX_API_KEY` on both sides.
+2. **Backend:** build the image with `docker build -t prudex-api backend/`. The build creates the search index, so the first one is slow. On the host, set `PRUDEX_ENV=production`, `PRUDEX_API_KEY`, `DATABASE_URL` and `PRUDEX_LLM_API_KEY`. The container listens on port 8000. Use `/health` to check that it is running and `/health/ready` to check the database.
+3. **Frontend:** set `PRUDEX_API_URL` and `PRUDEX_API_KEY` as server-side variables, then run `npm run build` and `npm run start`, or use a Next.js host. A full board can take a few minutes, so allow requests of up to 300 seconds.
+
+To try the backend with Postgres on your own computer, run `docker compose up --build` after creating `backend/.env`. The database password in `docker-compose.yml` is for local use only.
+
+### Before you open it to the public
+
+- **Add a login or rate limits.** Prudex has neither yet. The proxy adds the API key for every visitor, so anyone who can open the site can use up your model quota. Set a spending limit with your model provider too.
+- Serve both parts over HTTPS and keep the backend and database off the open internet where you can.
+- Keep secrets in your host's secret settings and use different ones for local and production.
+- Run `npm audit` and install security updates.
+
+## Security and privacy
+
+- **Keys stay on the server.** In production the backend will not start without an API key and a database, and it refuses a wildcard in `ALLOWED_ORIGINS`.
+- **Your brief goes to the language model provider you choose.** Chat messages and board content are sent there too, so do not enter anything confidential unless you trust that provider.
+- **The online check never sends your brief.** It searches with company names, general trade words and a place name.
+- **Boards are saved** in your browser and in the backend database. They belong to a random ID kept in the browser, because there are no user accounts yet. A board cannot follow you to another device.
+- **Notes from real talks** should hold only a person's role, never a name. Prudex rejects notes that contain an Indian mobile number or an email address.
+
+If you find a real key or a security problem in this repository, please tell the maintainers privately and do not post the details in a public issue.
+
+## Tests and checks
+
+From `backend/` (on Windows, use `.venv\Scripts\python`):
+
+```bash
+.venv/bin/python -m pytest -q tests                          # unit and API tests
+.venv/bin/python scripts/stage_check.py domain --strict      # type of business on the 30 test briefs
+.venv/bin/python scripts/stage_check.py competitor --strict  # no made-up company citations
+.venv/bin/python scripts/eval_grounding.py                   # offline checks, no model calls
+.venv/bin/python scripts/eval_grounding.py --llm --judge     # full boards, uses your model quota
+```
+
+From the project folder:
+
+```bash
+npm run lint
+npm run build
+```
+
+The 30 test briefs are in [`backend/evals/eval_dataset.json`](backend/evals/eval_dataset.json): 10 ideas that have worked, 10 that have failed or are known traps, and 10 unclear ones.
+
+## Project layout
+
+```text
+app/                  Next.js pages and the server-side API proxy
+components/           board, panels, chat and forms
+lib/                  API client, saved boards, competitor report
+backend/
+  api/                HTTP routes and request checks
+  stages/             one module for each step of the analysis
+  prompts/            the language model prompt for each step
+  engines/            company search, competitor check and scoring
+  knowledge_base/     company records and reference data
+  storage/            saved boards (SQLite or Postgres)
+  evals/, tests/      quality checks and tests
+```
+
+## Current limits
+
+- India only. For an idea aimed at another country, Prudex shows a warning and treats it as an Indian version of the idea.
+- No user accounts, rate limits or hosted version yet.
+- Language models make mistakes. Check anything important with real buyers and the linked sources.
+
+## Credits
+
+Built by [Naman](https://github.com/Namaha-51) and [Shamik](https://github.com/shamikspeare).
+
+Company data comes from [yc-oss](https://github.com/yc-oss/api), based on the public Y Combinator directory, and [Wikidata](https://www.wikidata.org) (CC0). Prudex is not affiliated with Y Combinator or with any company shown on a board.
