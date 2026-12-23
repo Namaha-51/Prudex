@@ -1,6 +1,6 @@
 ![Prudex: market and competitor analysis for your idea](docs/prudex-banner.jpg)
 
-<h1 align="center">Prudex: AI startup idea validation for India</h1>
+<h1 align="center">Prudex: Test any business idea for India</h1>
 
 <p align="center"><strong>Validate your business idea before you spend time and money on it,<br>with 50 Indian consumer profiles and a knowledge graph of your idea.</strong></p>
 
@@ -22,7 +22,7 @@
   <a href="#licence">Licence</a>
 </p>
 
-Prudex is a startup idea validator that runs on your own computer. Give it five short answers about your idea. It shows you how Indian buyers might react, and maps the whole idea as a graph you can explore.
+Prudex is an AI business idea validator that runs on your own computer. It works for any business idea for India, from a neighbourhood milk shop to a startup. Give it five short answers about your idea. It shows you how Indian buyers might react, and maps the whole idea as a graph you can explore.
 
 ![Prudex demo: describe an idea, get a decision board, compare competitors and read objections from simulated buyers](docs/prudex-demo.gif)
 
